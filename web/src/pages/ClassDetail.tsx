@@ -27,7 +27,7 @@ export function ClassDetail() {
       api<{ gradebooks: Gradebook[] }>("/gradebooks?templates=include"),
       // Who could be put on this class. Teachers may read this list too — it is
       // how a class is handed to a colleague.
-      api<{ users: User[] }>("/users?role=TEACHER"),
+      api<{ users: User[] }>("/users?canTeach=true"),
       // Everyone the caller may enrol. An admin sees the school; a teacher sees
       // only the children already in their own classes, which is why enrolling
       // is an administrator's job.

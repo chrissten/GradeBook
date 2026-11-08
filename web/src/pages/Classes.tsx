@@ -20,7 +20,7 @@ export function Classes() {
     const [classes, gradebooks, teachers] = await Promise.all([
       api<{ classes: SchoolClass[] }>("/classes"),
       api<{ gradebooks: Gradebook[] }>("/gradebooks"),
-      api<{ users: User[] }>("/users?role=TEACHER"),
+      api<{ users: User[] }>("/users?canTeach=true"),
     ]);
     return {
       classes: classes.classes,

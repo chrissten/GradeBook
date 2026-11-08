@@ -53,6 +53,8 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
         security: [{ bearerAuth: [] }],
         querystring: z.object({
           role: roleSchema.optional(),
+          /// "true" lists everyone who can be put on a class: teachers and administrators.
+          canTeach: z.enum(["true"]).optional(),
           q: z.string().optional(),
           includeInactive: z.coerce.boolean().default(false),
         }),
@@ -66,13 +68,15 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
       // teacher list to hand a class to a colleague; the rest of the directory is
       // an administrator's business.
       requireStaff(caller);
-      if (caller.role !== "ADMIN" && request.query.role !== "TEACHER") requireAdmin(caller);
+      if (caller.role !== "ADMIN" && request.query.role !== "TEACHER" && !request.query.canTeach) {
+        requireAdmin(caller);
+      }
 
       const { q } = request.query;
       const users = await prisma.user.findMany({
         where: {
           schoolId: caller.schoolId,
-          role: request.query.role,
+          role: request.query.canTeach ? { in: ["TEACHER", "ADMIN"] } : request.query.role,
           isActive: request.query.includeInactive ? undefined : true,
           ...(q
             ? {
