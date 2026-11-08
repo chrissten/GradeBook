@@ -344,8 +344,8 @@ task list based on a particular student's class load.
 - **Contact list — first version built 2026-11-08** (Profile page, `NotificationAddress`): one list per
   user, used by every notification email (pending digest, follow-up list, mark alerts, weekly
   report), up to 5 extras, each confirmed by a 6-digit code emailed to it. NOT yet done: the
-  homework dropbox still mails its own `instructorEmail`, and non-user contacts (an aide) are not
-  covered. Original notes:
+  homework dropbox now mails each teacher of the class through the same list (2026-11-08); non-user
+  contacts (an aide) are not covered. Original notes:
   **Contact list: teachers choose their own notification emails, possibly several.**
   Today a notification address is whatever is on the account (the gradebook login) or,
   for the homework dropbox, a single `instructorEmail` typed into a `DropboxClass`
@@ -387,15 +387,39 @@ task list based on a particular student's class load.
 
 ## Homework dropbox
 
-- A screen for admins to add, edit and retire dropbox classes. Today it is a row in
-  the `DropboxClass` table.
-- **Standalone dropbox classes still match their teacher by email.** Gradebook classes
-  now use the class's teachers (changing an email breaks nothing), but the older
-  `DropboxClass` rows (Introductory Physics, Algebra II) still carry a single
-  `instructorEmail`, and the Homework screen matches it to the signed-in account's
-  email. Fix: create those two as gradebook classes, switch them on, and retire the rows
-  (a class with the same name takes over the dropdown automatically). The contact-list
-  idea above would still add extra notification addresses.
+**Classes are connected to teachers by account, not by email — BUILT 2026-11-08.** A class
+can have any number of teachers; the dropbox mails and shows work to all of them.
+
+**Changes**
+- Migration `20261108040000_dropbox_classes_by_teacher`: each active standalone
+  `DropboxClass` (Introductory Physics, Algebra II) becomes a class taught by the active
+  account(s) whose email was on the row (matched ignoring case; the first teacher is the
+  lead only if the class had none). An existing class of the same name is reused and
+  switched on; submissions move to the class; the old row is switched off, not deleted.
+  A row whose email matches no active account is left alone, with a warning, and is not
+  offered (nobody could be told).
+- `api/src/routes/dropbox.ts`: the public list and the hand-in use classes only. Recipients
+  are every teacher of the class, by account, through the Profile contact list
+  (`recipientsForTeachers` in `lib/addresses.ts`), so a changed email or an added address
+  needs no change to the class.
+- `api/src/routes/homework.ts`: a teacher sees a class's homework because they teach it,
+  never because an address matches. Work handed in to a retired standalone class is
+  visible to administrators only.
+- `DropboxClass` is marked retired in the schema; nothing reads `instructorEmail`.
+- Verified on a throwaway Postgres: the migration against old-style data (case, existing
+  class, unmatched and inactive-owner rows, re-run), and through the API a two-teacher
+  class with one teacher's email changed, extras (confirmed and unconfirmed), no emails on
+  the public page, and teacher/co-teacher/admin visibility. Not exercised: a real upload
+  and SES send (needs the bucket).
+
+**Still open**
+- Drop the `DropboxClass` table and its columns once no submission still points at one
+  (check the live data first).
+- A screen to add and retire classes exists as the class screens (Accepts homework + Teachers),
+  but there is no single "dropbox classes" page.
+- The older "Introductory Physics" class had a gradebook class of the same name already:
+  its teachers now include whoever was on the old row. Check the Teachers list on both
+  classes on the live site after deploy.
 - **Homework only lists *published* assignments.** A draft cannot be handed in to, and
   an assignment copied into a new term's gradebook appears under the same class with the
   same name (so a student may see two "Week 1 Work" entries across terms).

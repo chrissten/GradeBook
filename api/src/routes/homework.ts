@@ -36,11 +36,11 @@ interface Viewer {
   email: string;
 }
 
-/// The classes whose homework a person may see, as two lists because a submission
-/// belongs to either a gradebook class or one of the older standalone dropbox
-/// classes (told apart by id). An administrator sees every class. A teacher sees
-/// the gradebook classes they teach, plus any standalone class that notifies their
-/// email address.
+/// The classes whose homework a person may see, as two lists. A submission belongs to
+/// a class, and a class names its teachers by account: a teacher sees the classes they
+/// teach, an administrator every class. Anything handed in to one of the retired
+/// standalone classes (from before classes had teachers, matched by a typed email) has
+/// no teacher to show it to, so only an administrator sees it.
 async function visibleClasses(viewer: Viewer) {
   const admin = viewer.role === "ADMIN";
 
@@ -54,35 +54,30 @@ async function visibleClasses(viewer: Viewer) {
     select: { id: true, name: true },
   });
 
-  const standalone = await prisma.dropboxClass.findMany({
-    where: admin ? {} : { instructorEmail: { equals: viewer.email, mode: "insensitive" } },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true },
-  });
+  // Only classes that still hold submissions: a retired row with none is just clutter.
+  const standalone = admin
+    ? await prisma.dropboxClass.findMany({
+        where: { submissions: { some: {} } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      })
+    : [];
 
   return { sections, standalone };
 }
 
 const submissionAccess = {
-  class: { select: { instructorEmail: true } },
   section: { select: { teachers: { select: { teacherId: true } } } },
 } as const;
 
-/// Whether this person may open or change one submission: the same rule as the
-/// list, applied to a single row.
+/// Whether this person may open or change one submission: the same rule as the list,
+/// applied to a single row. A teacher is a teacher of the class, by account.
 function canSee(
   viewer: Viewer,
-  submission: {
-    class: { instructorEmail: string } | null;
-    section: { teachers: { teacherId: string }[] } | null;
-  },
+  submission: { section: { teachers: { teacherId: string }[] } | null },
 ) {
   if (viewer.role === "ADMIN") return true;
-  if (submission.section) return submission.section.teachers.some((t) => t.teacherId === viewer.sub);
-  if (submission.class) {
-    return submission.class.instructorEmail.toLowerCase() === viewer.email.toLowerCase();
-  }
-  return false;
+  return !!submission.section?.teachers.some((t) => t.teacherId === viewer.sub);
 }
 
 export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {

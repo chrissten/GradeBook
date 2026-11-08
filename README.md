@@ -543,11 +543,15 @@ own tables.
 - **Completed.** On the Homework screen a teacher ticks **Completed** to take a
   submission off the default list; **Show completed** brings everything back. Nothing
   is deleted.
-- **Older standalone classes.** *Introductory Physics* and *Algebra II* (both
-  Mr Stehno) are rows in the `DropboxClass` table, which still works: name, instructor
-  name and a single instructor email, no assignments. Create a gradebook class with the
-  same name and switch it on and it takes over the dropdown entry (past submissions
-  stay where they are).
+- **Teachers are accounts, not addresses.** A class names its teachers (Classes → the
+  class → Teachers), any number of them, and the dropbox follows that list: everyone on
+  it is emailed (their account address plus any extra addresses they have confirmed on
+  their Profile) and sees the work on the Homework screen. The public page names them
+  "A & B". The two older standalone classes, *Introductory Physics* and *Algebra II*,
+  used to carry one typed `instructorEmail`; migration `20261108040000` turned each into
+  a class taught by the account with that email, moved its submissions across, and
+  retired the old row. To add or retire a dropbox class, edit the class: tick
+  "Accepts homework" and set its teachers.
 - **Keeping bots out.** The page fetches a signed form token with the class list and
   sends it as `X-Dropbox-Token`. The server refuses an upload before reading it if the
   token is missing, forged, under 3 seconds old (no human picks files that fast) or over 6

@@ -25,6 +25,7 @@ import {
   tooManySubmissions,
 } from "../lib/dropbox.js";
 import { prisma } from "../lib/prisma.js";
+import { recipientsForTeachers } from "../lib/addresses.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // api/public sits next to both api/src and api/dist, so one path serves dev and prod.
@@ -93,7 +94,6 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
                 name: z.string(),
                 instructorName: z.string(),
                 /// The class's published gradebook assignments, newest due date first.
-                /// Empty for a standalone dropbox class.
                 assignments: z.array(
                   z.object({ id: z.string(), name: z.string(), dueOn: z.string().nullable() }),
                 ),
@@ -137,17 +137,8 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       });
 
-      // A standalone dropbox class is hidden once a gradebook class of the same
-      // name takes over, so moving a class across never lists it twice.
-      const taken = new Set(sections.map((section) => section.name.toLowerCase()));
-      const standalone = await prisma.dropboxClass.findMany({
-        where: { isActive: true },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, instructorName: true },
-      });
-
-      const classes = [
-        ...sections.map((section) => ({
+      const classes = sections
+        .map((section) => ({
           id: section.id,
           name: section.name,
           instructorName: section.teachers
@@ -162,11 +153,8 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
             )
             .slice(0, 200)
             .map((a) => ({ id: a.id, name: a.name, dueOn: a.dueOn?.toISOString() ?? null })),
-        })),
-        ...standalone
-          .filter((c) => !taken.has(c.name.toLowerCase()))
-          .map((c) => ({ ...c, assignments: [] })),
-      ].sort((a, b) => a.name.localeCompare(b.name));
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
 
       return {
         classes,
@@ -288,8 +276,8 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new AppError(400, "Bad Request", "Choose at least one file to hand in");
       }
 
-      // A gradebook class that has switched the dropbox on, or else one of the older
-      // standalone classes. The two have different ids, so the one field says which.
+      // A class that has switched the dropbox on. Its teachers are accounts (any number
+      // of them), never an address typed onto the class.
       const section = await prisma.courseSection.findFirst({
         where: { id: parsed.data.classId, acceptsHomework: true, isActive: true },
         select: {
@@ -297,32 +285,27 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
           name: true,
           teachers: {
             where: { teacher: { isActive: true } },
-            select: { teacher: { select: { email: true } } },
+            select: { teacher: { select: { id: true, email: true } } },
           },
         },
       });
-      const standalone = section
-        ? null
-        : await prisma.dropboxClass.findFirst({ where: { id: parsed.data.classId, isActive: true } });
-      if (!section && !standalone) throw new AppError(400, "Bad Request", "That class is not available");
+      if (!section) throw new AppError(400, "Bad Request", "That class is not available");
 
-      const className = (section ?? standalone)!.name;
-      const recipients = section
-        ? [...new Set(section.teachers.map(({ teacher }) => teacher.email.trim()).filter(Boolean))]
-        : [standalone!.instructorEmail];
+      const className = section.name;
+      // Every teacher of the class, at their account address and any extra addresses
+      // they have confirmed on their Profile.
+      const recipients = await recipientsForTeachers(section.teachers.map(({ teacher }) => teacher));
 
       let picked: { id: string; name: string } | null = null;
       if (parsed.data.assignmentId) {
-        picked = section
-          ? await prisma.assignment.findFirst({
-              where: {
-                id: parsed.data.assignmentId,
-                status: "PUBLISHED",
-                gradebook: { sectionId: section.id, isTemplate: false },
-              },
-              select: { id: true, name: true },
-            })
-          : null;
+        picked = await prisma.assignment.findFirst({
+          where: {
+            id: parsed.data.assignmentId,
+            status: "PUBLISHED",
+            gradebook: { sectionId: section.id, isTemplate: false },
+          },
+          select: { id: true, name: true },
+        });
         if (!picked) throw new AppError(400, "Bad Request", "That assignment is not available");
       }
 
@@ -359,8 +342,7 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
       await prisma.dropboxSubmission.create({
         data: {
           id: submissionId,
-          classId: standalone?.id ?? null,
-          sectionId: section?.id ?? null,
+          sectionId: section.id,
           assignmentId: picked?.id ?? null,
           studentName,
           assignment,
@@ -407,7 +389,7 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
 
 async function notifyInstructor(options: {
   className: string;
-  /// Every teacher of the class, or the one address on a standalone dropbox class.
+  /// Every teacher of the class: their account address and any confirmed extras.
   recipients: string[];
   studentName: string;
   assignment: string | null;

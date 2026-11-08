@@ -36,6 +36,22 @@ export async function recipientsFor(userId: string, accountEmail: string): Promi
   });
 }
 
+/// Everywhere a class's teachers should be told about something: each teacher's
+/// account address and confirmed extras, together, without repeats. A class with two
+/// teachers reaches both; two teachers sharing an address reach it once.
+export async function recipientsForTeachers(
+  teachers: { id: string; email: string }[],
+): Promise<string[]> {
+  const lists = await Promise.all(teachers.map((t) => recipientsFor(t.id, t.email.trim())));
+  const seen = new Set<string>();
+  return lists.flat().filter((email) => {
+    const key = email.toLowerCase();
+    if (!email || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function sendCode(
   log: FastifyBaseLogger,
   address: { id: string; email: string },

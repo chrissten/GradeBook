@@ -900,9 +900,13 @@ model NotificationPreference {
 // Homework dropbox — a public page, so these tables hang off no school or login
 // ---------------------------------------------------------------------------
 
-/// A class a student can hand work in to. Deliberately separate from
-/// CourseSection: the dropbox page is public and unauthenticated, so it can only
-/// ever see this short list of names, never the gradebook.
+/// RETIRED. The dropbox's own classes, from before the dropbox used the gradebook's
+/// classes. They named one teacher by a typed email address; a class (CourseSection)
+/// names its teachers by account, any number of them. Migration
+/// 20261108040000_dropbox_classes_by_teacher turned each of these into a class and
+/// moved its submissions across; nothing reads `instructorEmail` any more. Rows stay
+/// for the history of older submissions, and the table can be dropped once none is
+/// left holding any.
 model DropboxClass {
   id              String  @id @default(uuid())
   name            String  @unique
