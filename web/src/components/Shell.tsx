@@ -70,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span>
               Welcome <strong>{user ? `${user.lastName}, ${user.firstName}` : ""}</strong>
             </span>
-            <Link className="small" to="/settings">
+            <Link className="small" to="/profile">
               Manage Profile
             </Link>
             <button

@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 import { env } from "../env.js";
 import { digestHtml, sendMail } from "./mailer.js";
+import { recipientsFor } from "./addresses.js";
 import { dayStamp, localHour, localWeekday } from "./clock.js";
 import { SPECIAL_CODES, findSpecialMarks } from "./reportData.js";
 import { loadGrid } from "./grid.js";
@@ -32,7 +33,7 @@ async function emailAndRecord(
   log: FastifyBaseLogger,
   options: {
     notificationIds: string[];
-    to: string;
+    to: string[];
     title: string;
     intro: string;
     items: { title: string; detail: string }[];
@@ -101,7 +102,7 @@ export async function sendMarkAlerts(log: FastifyBaseLogger, scoreIds: string[])
   const perGuardian = new Map<
     string,
     {
-      email: string;
+      to: string[];
       notifications: { id: string }[];
       items: { title: string; detail: string }[];
       emailOk: boolean;
@@ -140,7 +141,7 @@ export async function sendMarkAlerts(log: FastifyBaseLogger, scoreIds: string[])
       notified += 1;
 
       const entry = perGuardian.get(guardian.id) ?? {
-        email: guardian.email,
+        to: await recipientsFor(guardian.id, guardian.email),
         notifications: [],
         items: [],
         emailOk: guardian.preferences?.emailEnabled !== false,
@@ -157,7 +158,7 @@ export async function sendMarkAlerts(log: FastifyBaseLogger, scoreIds: string[])
     const many = entry.items.length > 1;
     const sent = await emailAndRecord(log, {
       notificationIds: entry.notifications.map((n) => n.id),
-      to: entry.email,
+      to: entry.to,
       title: many ? `${entry.items.length} marks need attention` : entry.items[0].title,
       intro: "A teacher has marked work that still needs to be handed in or put right.",
       items: entry.items,
@@ -243,7 +244,7 @@ export async function runFollowUpDigest(
     if (teacher.preferences?.emailEnabled !== false) {
       const sent = await emailAndRecord(log, {
         notificationIds: [notification.id],
-        to: teacher.email,
+        to: await recipientsFor(teacher.id, teacher.email),
         title,
         intro: body,
         items: rows.map((r) => ({
@@ -378,7 +379,7 @@ export async function runWeeklyReports(
     if (guardian.preferences?.emailEnabled !== false) {
       const sent = await emailAndRecord(log, {
         notificationIds: [notification.id],
-        to: guardian.email,
+        to: await recipientsFor(guardian.id, guardian.email),
         title,
         intro: body,
         items,

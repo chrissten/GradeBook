@@ -65,20 +65,21 @@ model User {
   studentId String?  @unique
   student   Student? @relation("StudentLogin", fields: [studentId], references: [id])
 
-  guardianOf         Guardianship[]
-  teaching           SectionTeacher[]
-  gradebooks         Gradebook[]             @relation("GradebookOwner")
-  scoreEvents        ScoreEvent[]
-  attendanceRecorded AttendanceRecord[]
-  excusesRequested   ExcuseRequest[]         @relation("ExcuseRequester")
-  excusesDecided     ExcuseRequest[]         @relation("ExcuseDecider")
-  imports            ImportBatch[]
-  notifications      Notification[]
-  finalGrades        FinalGrade[]
-  preferences        NotificationPreference?
-  refreshTokens      RefreshToken[]
-  oauthCodes         OAuthCode[]
-  oauthSessions      OAuthSession[]
+  guardianOf            Guardianship[]
+  teaching              SectionTeacher[]
+  gradebooks            Gradebook[]             @relation("GradebookOwner")
+  scoreEvents           ScoreEvent[]
+  attendanceRecorded    AttendanceRecord[]
+  excusesRequested      ExcuseRequest[]         @relation("ExcuseRequester")
+  excusesDecided        ExcuseRequest[]         @relation("ExcuseDecider")
+  imports               ImportBatch[]
+  notifications         Notification[]
+  finalGrades           FinalGrade[]
+  preferences           NotificationPreference?
+  notificationAddresses NotificationAddress[]
+  refreshTokens         RefreshToken[]
+  oauthCodes            OAuthCode[]
+  oauthSessions         OAuthSession[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -837,6 +838,29 @@ model Notification {
 
   @@unique([userId, dedupeKey])
   @@index([userId, readAt])
+}
+
+/// An extra address a person wants their notifications sent to, besides the one on
+/// their account. It receives mail only once its owner has typed back the code we
+/// emailed to it, so nobody can aim the school's mail at an address that is not theirs.
+model NotificationAddress {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Stored lower-case.
+  email  String
+
+  verifiedAt    DateTime?
+  /// SHA-256 of the six-digit code; cleared once verified.
+  codeHash      String?
+  codeExpiresAt DateTime?
+  codeSentAt    DateTime?
+  codeAttempts  Int       @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, email])
+  @@index([userId])
 }
 
 model NotificationPreference {

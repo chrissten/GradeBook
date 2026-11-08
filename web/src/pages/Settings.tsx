@@ -23,8 +23,11 @@ export function Settings() {
   const { hasChildren } = accessFor(user);
   const [adding, setAdding] = useState(false);
   const [addingTerm, setAddingTerm] = useState(false);
+  // The result of a "send me one now" click. It stays on the card until the next
+  // click, because a toast that lasts four seconds is easy to miss.
+  const [sendNote, setSendNote] = useState<{ tone: "info" | "error"; text: string } | null>(null);
 
-  const { data, loading, error, reload } = useAsync(async () => {
+  const { data, loading, error, reload, refresh } = useAsync(async () => {
     const [prefs, codes, notifications, terms] = await Promise.all([
       api<NotificationPreferences>("/notification-preferences"),
       api<{ codes: GradeCode[] }>("/codes?includeInactive=true"),
@@ -132,18 +135,23 @@ export function Settings() {
           <button
             className="secondary"
             onClick={async () => {
+              setSendNote(null);
               try {
                 const result = await api<{ emailsSent: number; notificationsCreated: number }>(
                   "/notifications/send-pending-digest",
                   { method: "POST" },
                 );
-                toast.show(
+                const text =
                   result.emailsSent > 0
                     ? "Sent — check your inbox."
-                    : "Nothing pending right now, so nothing to send.",
-                );
-                reload();
+                    : result.notificationsCreated > 0
+                      ? "Added to your notifications below. No email went out: email is switched off for your account or on this server."
+                      : "Nothing is pending in your classes right now, so there was nothing to send.";
+                setSendNote({ tone: "info", text });
+                toast.show(text);
+                refresh();
               } catch (caught) {
+                setSendNote({ tone: "error", text: errorMessage(caught) });
                 toast.show(errorMessage(caught), "bad");
               }
             }}
@@ -168,24 +176,34 @@ export function Settings() {
           <button
             className="secondary"
             onClick={async () => {
+              setSendNote(null);
               try {
-                const result = await api<{ recipients: number }>(
+                const result = await api<{ recipients: number; emailsSent: number }>(
                   "/notifications/send-follow-up-digest",
                   { method: "POST" },
                 );
-                toast.show(
-                  result.recipients > 0
-                    ? "Sent — it is in your notifications."
-                    : "Nothing outstanding in your classes right now.",
-                );
-                reload();
+                const text =
+                  result.recipients === 0
+                    ? "Nothing outstanding in your classes right now, so there was nothing to send."
+                    : result.emailsSent > 0
+                      ? "Sent — check your inbox."
+                      : "Added to your notifications below. No email went out: email is switched off for your account or on this server.";
+                setSendNote({ tone: "info", text });
+                toast.show(text);
+                refresh();
               } catch (caught) {
+                setSendNote({ tone: "error", text: errorMessage(caught) });
                 toast.show(errorMessage(caught), "bad");
               }
             }}
           >
             Send me this list now
           </button>
+          {sendNote && (
+            <div className={`notice ${sendNote.tone}`} style={{ marginTop: 12 }}>
+              {sendNote.text}
+            </div>
+          )}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
 
@@ -47,10 +47,13 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);
+  // A refresh re-reads quietly; only a first load or a changed input shows the spinner.
+  const quiet = useRef(false);
 
   useEffect(() => {
     let live = true;
-    setLoading(true);
+    if (!quiet.current) setLoading(true);
+    quiet.current = false;
     loader()
       .then((result) => {
         if (live) {
@@ -66,7 +69,16 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, nonce]);
 
-  return { data, error, loading, reload: () => setNonce((n) => n + 1) };
+  return {
+    data,
+    error,
+    loading,
+    reload: () => setNonce((n) => n + 1),
+    refresh: () => {
+      quiet.current = true;
+      setNonce((n) => n + 1);
+    },
+  };
 }
 
 export function Spinner() {

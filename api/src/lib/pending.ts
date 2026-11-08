@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 import { env } from "../env.js";
 import { digestHtml, sendMail } from "./mailer.js";
+import { recipientsFor } from "./addresses.js";
 import { dayStamp, localHour } from "./clock.js";
 import { findPendingAssignmentsFor, findPendingFor } from "../routes/scores.js";
 
@@ -118,7 +119,7 @@ export async function runPendingSweep(
     if (prefs?.emailEnabled !== false) {
       const { sent } = await sendMail(
         {
-          to: teacher.email,
+          to: await recipientsFor(teacher.id, teacher.email),
           subject: title,
           text: [
             body,

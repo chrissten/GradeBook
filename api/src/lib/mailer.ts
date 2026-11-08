@@ -8,7 +8,7 @@ import { ses } from "./aws.js";
 /// parents. When off, the message is logged and the in-app notification still
 /// appears, so nothing silently fails.
 export interface Mail {
-  to: string;
+  to: string | string[];
   subject: string;
   text: string;
   html?: string;
@@ -23,7 +23,7 @@ export async function sendMail(mail: Mail, log: { info: (o: unknown, m: string) 
   await ses.send(
     new SendEmailCommand({
       FromEmailAddress: env.MAIL_FROM,
-      Destination: { ToAddresses: [mail.to] },
+      Destination: { ToAddresses: Array.isArray(mail.to) ? mail.to : [mail.to] },
       Content: {
         Simple: {
           Subject: { Data: mail.subject, Charset: "UTF-8" },

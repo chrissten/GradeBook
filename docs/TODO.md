@@ -274,7 +274,12 @@ task list based on a particular student's class load.
 
 ## Needs thinking before anyone builds it
 
-- **Contact list: teachers choose their own notification emails, possibly several.**
+- **Contact list — first version built 2026-11-08** (Profile page, `NotificationAddress`): one list per
+  user, used by every notification email (pending digest, follow-up list, mark alerts, weekly
+  report), up to 5 extras, each confirmed by a 6-digit code emailed to it. NOT yet done: the
+  homework dropbox still mails its own `instructorEmail`, and non-user contacts (an aide) are not
+  covered. Original notes:
+  **Contact list: teachers choose their own notification emails, possibly several.**
   Today a notification address is whatever is on the account (the gradebook login) or,
   for the homework dropbox, a single `instructorEmail` typed into a `DropboxClass`
   row. The idea (raised 2026-11-06, not yet designed) is a contact list where each

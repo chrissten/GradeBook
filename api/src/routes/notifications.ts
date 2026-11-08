@@ -6,6 +6,8 @@ import { serializeNotification } from "../lib/serialize.js";
 import { runPendingSweep } from "../lib/pending.js";
 import { runFollowUpDigest, runWeeklyReports } from "../lib/alerts.js";
 import { requireAdmin } from "../lib/access.js";
+import { addAddress, resendCode, verifyAddress, MAX_ADDRESSES } from "../lib/addresses.js";
+import { notFound } from "../lib/errors.js";
 
 const notificationSchema = z.object({
   id: z.string(),
@@ -244,6 +246,134 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
       return runWeeklyReports(request.log, { force: true, guardianId: request.body.guardianId });
+    },
+  );
+  // --- Where notification email goes ------------------------------------------
+
+  const addressSchema = z.object({
+    id: z.string(),
+    email: z.string(),
+    verified: z.boolean(),
+  });
+  const addressList = z.object({
+    accountEmail: z.string(),
+    max: z.number(),
+    addresses: z.array(addressSchema),
+  });
+
+  async function loadUser(id: string) {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, firstName: true, lastName: true },
+    });
+    if (!user) throw notFound("Account");
+    return user;
+  }
+
+  async function listAddresses(userId: string, accountEmail: string) {
+    const rows = await prisma.notificationAddress.findMany({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+    });
+    return {
+      accountEmail,
+      max: MAX_ADDRESSES,
+      addresses: rows.map((r) => ({ id: r.id, email: r.email, verified: r.verifiedAt !== null })),
+    };
+  }
+
+  app.get(
+    "/notification-addresses",
+    {
+      schema: {
+        tags: ["notifications"],
+        summary: "The addresses your notification email goes to",
+        description:
+          "The account address always receives; extras receive only once confirmed with the code sent to them.",
+        security: [{ bearerAuth: [] }],
+        response: { 200: addressList },
+      },
+    },
+    async (request) => {
+      const user = await loadUser(request.caller.id);
+      return listAddresses(user.id, user.email);
+    },
+  );
+
+  app.post(
+    "/notification-addresses",
+    {
+      schema: {
+        tags: ["notifications"],
+        summary: "Add an address and email it a confirmation code",
+        security: [{ bearerAuth: [] }],
+        body: z.object({ email: z.string().trim().email().max(200) }),
+        response: {
+          201: addressList.extend({ codeEmailed: z.boolean() }),
+          400: errorSchema,
+          409: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = await loadUser(request.caller.id);
+      const { emailed } = await addAddress(request.log, user, request.body.email);
+      return reply.code(201).send({ ...(await listAddresses(user.id, user.email)), codeEmailed: emailed });
+    },
+  );
+
+  app.post(
+    "/notification-addresses/:id/verify",
+    {
+      schema: {
+        tags: ["notifications"],
+        summary: "Confirm an address with the code that was emailed to it",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        body: z.object({ code: z.string().trim().regex(/^\d{6}$/, "The code is six digits") }),
+        response: { 200: addressList, 400: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const user = await loadUser(request.caller.id);
+      await verifyAddress(user.id, request.params.id, request.body.code);
+      return listAddresses(user.id, user.email);
+    },
+  );
+
+  app.post(
+    "/notification-addresses/:id/resend",
+    {
+      schema: {
+        tags: ["notifications"],
+        summary: "Send a fresh confirmation code",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        response: { 200: z.object({ codeEmailed: z.boolean() }), 400: errorSchema, 404: errorSchema, 409: errorSchema },
+      },
+    },
+    async (request) => {
+      const user = await loadUser(request.caller.id);
+      return { codeEmailed: await resendCode(request.log, user, request.params.id) };
+    },
+  );
+
+  app.delete(
+    "/notification-addresses/:id",
+    {
+      schema: {
+        tags: ["notifications"],
+        summary: "Stop sending to an address",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      await prisma.notificationAddress.deleteMany({
+        where: { id: request.params.id, userId: request.caller.id },
+      });
+      return reply.code(204).send(null);
     },
   );
 };
