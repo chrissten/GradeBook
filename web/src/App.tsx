@@ -22,6 +22,7 @@ import { Reports } from "./pages/Reports";
 import { FamilyReports } from "./pages/FamilyReports";
 import { FamilyAttendance } from "./pages/FamilyAttendance";
 import { Profile } from "./pages/Profile";
+import { StudentProfile } from "./pages/StudentProfile";
 import { Settings } from "./pages/Settings";
 import { People } from "./pages/People";
 import { FamilyHome } from "./pages/FamilyHome";
@@ -92,6 +93,7 @@ export function App() {
         )}
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Profile />} />
+        {isStaff && <Route path="/students/:studentId" element={<StudentProfile />} />}
         <Route path="/signin" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

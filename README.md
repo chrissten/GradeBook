@@ -463,6 +463,24 @@ In the app: **Export grades** on a gradebook (and on each row of a class page),
 **Transcript** and **Export roster** under People → Students, and a parent's own
 **Download grade report** on their family page.
 
+## Notes about students
+
+Staff keep private notes on a student, including a record of a conversation with the student
+or a parent (type, who it was with, the day it happened). Open a student from a class roster
+(or **People → Students → Notes**).
+
+- **Who reads what.** A note is private to its author. An administrator reads every note. A
+  teacher reads other staff's notes only if an administrator switches that on under **School Setup → Notes
+  about students** (two switches: other teachers' notes, administrators' notes), and then only for
+  students in the teacher's own classes. Both default to off.
+- **Who writes.** An administrator about anyone; a teacher about a student currently in one of
+  their classes. Only the author edits a note. The author or an administrator removes one.
+- **Never visible to families.** Students and parents have no route to a note, and notes are not
+  in any report, transcript or sign-in claim. `lib/notes.ts` holds every rule, and a test fails if
+  any other source file touches the notes tables.
+- **Audit trail.** Removing a note hides it rather than erasing it. An administrator can show
+  removed notes and open a note's history: who wrote, edited and removed it, and what it said before.
+
 ## Phone app: daily participation
 
 `mobile/` is a teacher's Android app (Expo, built locally the way FamilyHub's is; see

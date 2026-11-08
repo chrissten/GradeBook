@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api, download } from "../api/client";
 import type { Student, User } from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
@@ -120,6 +121,9 @@ export function StudentRecords() {
                     >
                       Transcript
                     </button>
+                    <Link className="small" to={`/students/${student.id}`}>
+                      Notes
+                    </Link>
                     <button className="ghost small" onClick={() => setEditing(student)}>
                       Edit
                     </button>

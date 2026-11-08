@@ -33,6 +33,7 @@ import { importRoutes } from "./routes/imports.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { resourceRoutes } from "./routes/resources.js";
 import { participationRoutes } from "./routes/participation.js";
+import { noteRoutes } from "./routes/notes.js";
 import { oauthRoutes, oidcDiscovery } from "./routes/oauth.js";
 import { oauthClientRoutes } from "./routes/oauthClients.js";
 import { reportViewRoutes } from "./routes/reportViews.js";
@@ -163,6 +164,7 @@ export async function buildApp() {
     await instance.register(notificationRoutes);
     await instance.register(resourceRoutes);
     await instance.register(participationRoutes);
+    await instance.register(noteRoutes);
     await instance.register(familyRoutes);
     await instance.register(finalGradeRoutes);
     // Public: no login, so it must never read or write anything but its own tables.

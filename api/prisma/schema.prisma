@@ -35,6 +35,12 @@ model School {
   oauthClients  OAuthClient[]
   attendance    AttendanceRecord[]
 
+  /// Who may read a teacher's or an administrator's notes about a student besides
+  /// their author. Off by default: a note is private to whoever wrote it, and an
+  /// administrator (who reads every note) turns sharing on for the whole school.
+  teachersSeeTeacherNotes Boolean @default(false)
+  teachersSeeAdminNotes   Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -78,6 +84,8 @@ model User {
   preferences           NotificationPreference?
   notificationAddresses NotificationAddress[]
   participationComments ParticipationComment[]
+  notesWritten          StudentNote[]           @relation("NoteAuthor")
+  noteEvents            StudentNoteEvent[]
   refreshTokens         RefreshToken[]
   oauthCodes            OAuthCode[]
   oauthSessions         OAuthSession[]
@@ -198,6 +206,7 @@ model Student {
 
   login          User?           @relation("StudentLogin")
   guardians      Guardianship[]
+  notes          StudentNote[]
   enrollments    Enrollment[]
   scores         Score[]
   excuseRequests ExcuseRequest[]
@@ -989,4 +998,67 @@ model ParticipationComment {
   createdAt DateTime @default(now())
 
   @@index([userId, sortOrder])
+}
+
+enum NoteKind {
+  NOTE
+  STUDENT_CONVERSATION
+  PARENT_CONVERSATION
+  OTHER_CONVERSATION
+}
+
+enum NoteAction {
+  CREATED
+  EDITED
+  DELETED
+}
+
+/// A staff member's private note about a student, or a record of a conversation with
+/// the student or a parent. Never shown to students or parents, and never part of a
+/// report, a transcript or a single-sign-on claim: the only code that reads this table
+/// is lib/notes.ts and routes/notes.ts (a test holds that line).
+model StudentNote {
+  id         String  @id @default(uuid())
+  studentId  String
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User    @relation("NoteAuthor", fields: [authorId], references: [id])
+  /// The author's role when they wrote it, so "an administrator's note" stays that
+  /// even if the person's role changes later.
+  authorRole Role
+
+  kind     NoteKind @default(NOTE)
+  /// Who the conversation was with, in words: "Mrs Ward (mother)".
+  withWhom String?
+  body     String
+  /// The day it happened, which is not always the day it was written down.
+  noteDate DateTime
+
+  /// A deleted note is hidden, not erased: an administrator can still see that it
+  /// existed, who removed it, and what it said.
+  deletedAt   DateTime?
+  deletedById String?
+
+  events StudentNoteEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId, noteDate])
+  @@index([authorId])
+}
+
+/// Every change to a note, kept so an edit or a deletion can always be accounted for.
+model StudentNoteEvent {
+  id      String      @id @default(uuid())
+  noteId  String
+  note    StudentNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  actorId String
+  actor   User        @relation(fields: [actorId], references: [id])
+  action  NoteAction
+  /// What the note said before an edit or deletion.
+  before  Json?
+  at      DateTime    @default(now())
+
+  @@index([noteId, at])
 }

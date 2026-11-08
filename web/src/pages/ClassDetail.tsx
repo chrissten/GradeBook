@@ -232,7 +232,11 @@ function RosterCard({
           <tbody>
             {roster.map((entry) => (
               <tr key={entry.student.id}>
-                <td>{entry.student.displayName}</td>
+                <td>
+                  <Link to={`/students/${entry.student.id}`} title="Notes about this student">
+                    {entry.student.displayName}
+                  </Link>
+                </td>
                 <td className="muted">{entry.student.studentNumber ?? "—"}</td>
                 <td className="muted">{entry.student.gradeLevel ?? "—"}</td>
                 <td className="num">

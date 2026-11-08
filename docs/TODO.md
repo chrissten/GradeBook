@@ -292,7 +292,7 @@ Builds on the existing notification types (`PENDING_SCORES`, `UNGRADED_ASSIGNMEN
   send from the `diaclassical.org` identity. Bounces and complaints are not handled yet.
 - A parent with several children gets one email per save, not a daily roll-up.
 
-### 7. Communication tracking
+### 7. Communication tracking — BUILT 2026-11-08
 
 A secure place for notes on a student's profile, including notes from conversations
 with the student or a parent.
@@ -305,6 +305,31 @@ with the student or a parent.
   per student, to be decided). Notes must never be visible to students or parents, and
   should be excluded from the SSO claims and the student/parent reports. Consider an
   audit trail for edits and deletions.
+
+**Decisions made**
+- The admin toggle is **school-wide**, as two switches: teachers reading other teachers' notes,
+  and teachers reading administrators' notes. Both default off. Per-student overrides are not built.
+- Teachers only ever read about students in their own classes. A teacher with no class tie to a
+  child gets "not found", so nothing confirms the child exists.
+- Only the author edits a note (not even an administrator rewrites someone else's words); an
+  administrator may remove any note. Removal hides, never erases.
+
+**Changes**
+- Schema and migration `20261108030000_student_notes`: `StudentNote`, `StudentNoteEvent`
+  (audit trail), `NoteKind`, `NoteAction`, and the two switches on `School`.
+- `api/src/lib/notes.ts` (all the rules), `api/src/routes/notes.ts` (list, write, edit, remove,
+  history, settings), `api/src/lib/notes.test.ts` (the read/write/edit/remove matrix, plus a test
+  that only the notes code touches the notes tables).
+- Web: `pages/StudentProfile.tsx` (new, `/students/:id`: notes list, add, edit, remove, history),
+  roster names and People → Students link to it, and the switches card on Settings (administrators).
+
+**Still open**
+- No per-student visibility override, and no way to mark a single note private from administrators.
+- No search across notes and no overview of recent notes; a note is found by opening the student.
+- Notes can't carry attachments, and no follow-up reminder ("call back Friday").
+- An administrator who is also the student's parent reads every note about their own child, as any
+  administrator would.
+- The student page holds only notes today; grades and attendance are still reached through the classes.
 
 ### 8. Lower priority: lesson plans to daily task lists
 

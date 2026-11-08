@@ -241,6 +241,8 @@ export function Settings() {
         </div>
       )}
 
+      {isAdmin && <NoteSettingsCard />}
+
       {isStaff && (
         <div className="card">
           <div className="row spread" style={{ marginBottom: 8 }}>
@@ -666,5 +668,58 @@ function AddCodeDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/// Who may read other staff's notes about a student. Off by default: a note is private
+/// to its author, and an administrator (who reads every note) opens it up for the school.
+function NoteSettingsCard() {
+  const toast = useToast();
+  const { data, loading, error, refresh } = useAsync(
+    () => api<{ teachersSeeTeacherNotes: boolean; teachersSeeAdminNotes: boolean }>("/note-settings"),
+    [],
+  );
+
+  if (loading && !data) return <Spinner />;
+  if (error || !data) return error ? <div className="notice error">{error}</div> : null;
+
+  async function change(patch: Partial<typeof data>) {
+    try {
+      await api("/note-settings", { method: "PATCH", body: patch });
+      toast.show("Saved.");
+      refresh();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Notes about students</h2>
+      <p className="small muted">
+        Staff can keep private notes on a student, including what was said in a conversation with
+        the student or a parent. Administrators read every note. By default a teacher reads only
+        their own; switch these on to let teachers read more, always limited to students in their
+        own classes. Students and parents never see notes.
+      </p>
+      <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
+        <input
+          type="checkbox"
+          style={{ width: "auto" }}
+          checked={data.teachersSeeTeacherNotes}
+          onChange={(e) => change({ teachersSeeTeacherNotes: e.target.checked })}
+        />
+        Teachers can read other teachers&rsquo; notes about their students
+      </label>
+      <label className="row small" style={{ gap: 8 }}>
+        <input
+          type="checkbox"
+          style={{ width: "auto" }}
+          checked={data.teachersSeeAdminNotes}
+          onChange={(e) => change({ teachersSeeAdminNotes: e.target.checked })}
+        />
+        Teachers can read administrators&rsquo; notes about their students
+      </label>
+    </div>
   );
 }
