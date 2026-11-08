@@ -77,6 +77,7 @@ model User {
   finalGrades           FinalGrade[]
   preferences           NotificationPreference?
   notificationAddresses NotificationAddress[]
+  participationComments ParticipationComment[]
   refreshTokens         RefreshToken[]
   oauthCodes            OAuthCode[]
   oauthSessions         OAuthSession[]
@@ -973,4 +974,19 @@ model ClassResource {
   createdAt   DateTime @default(now())
 
   @@index([sectionId, sortOrder])
+}
+
+/// A teacher's own list of one-tap remarks for the daily participation screen
+/// ("Great participation", "Not engaged in the task"). Each teacher starts with the
+/// school's usual set and may add, reword and remove.
+model ParticipationComment {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text   String
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId, sortOrder])
 }

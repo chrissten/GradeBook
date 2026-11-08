@@ -463,6 +463,20 @@ In the app: **Export grades** on a gradebook (and on each row of a class page),
 **Transcript** and **Export roster** under People → Students, and a parent's own
 **Download grade report** on their family page.
 
+## Phone app: daily participation
+
+`mobile/` is a teacher's Android app (Expo, built locally the way FamilyHub's is; see
+`mobile/INSTALL.md`). Open a class, pick the day, and tap each student: **4 Excellent,
+3 Good, 2 Fair, 1 Weak, 0 None**, or **ABS**. A remark can be added from a list of one-tap
+comments each teacher edits for themselves. "Everyone else: Good" fills the unmarked.
+
+It is built on the grade engine rather than beside it. Each class day is one assignment
+(*Participation · Mon Nov 9*, worth 4 points) in a category named **Participation**, so
+weighting, the family view and reports need no special cases. ABS is the ordinary ABS code, which
+leaves the average alone. The class needs a gradebook with a Participation category (the
+app says so when it doesn't, and creates nothing itself). A remark is the mark's comment, so
+a family who can see the gradebook can see it. API: `api/src/routes/participation.ts`.
+
 ## Class resources
 
 Each class has a **Resources** card: links and uploaded documents (PDF, Word, Excel,

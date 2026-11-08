@@ -215,7 +215,7 @@ CSV; the import side already uses XLSX).
 - A teacher who is also a parent reaches the staff Reports screen, not the family one.
 - Reports cannot be scheduled or emailed; see item 6 for what is sent automatically.
 
-### 5. Phone app for daily participation grades
+### 5. Phone app for daily participation grades — BUILT 2026-11-08
 
 Teachers enter daily class participation grades from a phone with one tap, plus
 pre-loaded comments ("great participation", "not engaged in the task", "student was
@@ -226,6 +226,29 @@ sleeping in class").
   mark or a separate participation record that rolls up into a category; whether
   teachers can edit the canned comment list.
 - Pairs with ABS (absent for participation does not affect the grade).
+
+**Decisions made** (the open questions above, answered by building it)
+- Native Android app, built locally like FamilyHub's; a PWA was the cheaper option, but the
+  school already distributes a phone app this way.
+- Each tap writes an assignment-style mark: one 4-point assignment per class day in the
+  class's "Participation" category. No separate participation record.
+- Teachers edit their own remark list (starting from nine defaults, incl. the three asked for).
+
+**Changes**
+- Schema and migration `20261108020000_participation_comments`: `ParticipationComment`.
+- `api/src/lib/participation.ts`, `api/src/routes/participation.ts` (new): classes, a day's
+  roster, one mark, "fill the rest", and the remark list. The day's assignment is created on
+  the first tap under a database lock, so two phones tapping at once make one, not two.
+- `api/src/lib/participation.test.ts`: dates, names, scale, default remarks.
+- `mobile/` (new): sign-in, classes, the tap screen, remarks. `mobile/INSTALL.md` has the build.
+
+**Still open**
+- Online only: a tap with no signal is refused and reverted with a message, not queued.
+- Remarks are the mark's comment, so parents of a published gradebook see them (including
+  the "sleeping in class" style ones). Say if remarks should stay staff-only.
+- A class with no Participation category must be set up on the website first.
+- Android only, debug-signed APK; no iPhone build, no auto-update.
+- Comments are not reordered in the app (list order is creation order).
 
 ### 6. Automatic notifications — BUILT 2026-11-07
 
