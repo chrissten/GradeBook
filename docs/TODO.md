@@ -1,0 +1,331 @@
+# Feature to-do list
+
+Ideas and known gaps, not commitments. Add to the top; move a line to the README
+once it is built.
+
+## Head of school wishlist (received 2026-11-07)
+
+Eight areas, written up as the head of school sent them. **When an item is worked on,
+record what changed under it in a "Changes" list (what, files, migrations, behaviour
+changes) and move whatever is left to "Still open".** Each is meant to be picked up
+as its own piece in a future session. Suggested order: codes first, because reports,
+notifications and the phone app all key off them.
+
+### Questions to take back to the head of school
+
+Things we cannot settle ourselves. Add to this list as they come up; remove an entry
+once it is answered and built.
+
+1. **Should attendance suggest MWP vs MWA?** *(raised 2026-11-07)* Today attendance and
+   the missing-work codes are separate: a teacher picks MWP (missing, student was on
+   campus) or MWA (missing, student was absent) by hand, and nothing checks it against
+   the attendance roll. The roll is now there, and "was the student on campus that day"
+   is exactly what separates the two codes. Questions for the school:
+   - Should the gradebook **suggest** the right one (pre-select MWP or MWA from that
+     day's attendance, teacher can override), **set it automatically**, or stay manual?
+   - Which day counts: the assignment's **due date**, or the day the work was collected?
+   - What if **no attendance was recorded** for that day: fall back to asking the
+     teacher, or treat it as present?
+   - Midday arrival (MDA), midday departure (MDD) and tardy (T) all count as on campus
+     today. Is that right for missing work, e.g. a student who left at midday and
+     missed an afternoon test?
+   - Should it only apply to **new** marks, or also correct existing ones?
+
+2. **Notification timing and recipients** *(raised 2026-11-07, built with these
+   assumptions; confirm or correct)*
+   - **Weekly progress report:** sent **Friday at 4 pm** school time, only for classes
+     where "Send families a weekly progress report" is ticked (the requirement said
+     "certain classes/grades"). Is Friday right? Is it per class, or per grade level?
+     What should it contain beyond the average, what is missing and what is not graded?
+   - **Teacher follow-up list:** **Monday and Wednesday at noon**, all five codes
+     (MWP, MWA, MUR, INC, REDO). The requirement said "maybe": are these the days, and
+     should it include all five?
+   - **Parent alert:** sent to guardians with grade access, for **published** gradebooks
+     only, and **not** when marks arrive by spreadsheet import or copy (to avoid emailing
+     a whole term at once). Right? Should an alert go out when a teacher later publishes
+     a gradebook that already holds missing-work marks? Should students be told too?
+   - **Teacher special-marks report** defaults to MWP, MWA and MUR as written;
+     INC and REDO are available on request. Fine, or show all five by default?
+
+### 1. Revised gradebook codes — BUILT 2026-11-07
+
+The eight codes (MWP, MWA, MUR, INC, REDO, ABS, GP, EX) are the built-in set. Docs:
+README "Codes: the school's vocabulary" and "Excused work needs an administrator".
+
+**Changes**
+
+*Code set (2026-11-07)*
+- `api/src/lib/defaults.ts`: `SYSTEM_GRADE_CODES` replaced with the eight codes. MWP,
+  MWA, MUR, INC, REDO are `ZERO`; ABS, EX `EXCLUDED`; GP `PENDING`. MWP carries a 10%
+  penalty, the rest none. All are `isSystem`.
+- Migration `20261107140000_revised_grade_codes`: renames the old built-ins in place
+  (M to MWP, A to ABS, Ex to EX, P to GP, I to INC) so no recorded mark moves; INC
+  becomes `ZERO` and its marks leave the pending queue; Late is switched off, not
+  deleted; the missing codes are inserted for every school. A school with a custom code
+  of a new name keeps it.
+- `api/src/lib/demoSeed.ts`, `web/src/pages/GradebookGrid.tsx`, `Pending.tsx`,
+  `Settings.tsx`: demo marks and screen wording use the new codes; "Mark remaining" and
+  "Mark missing" apply MWP.
+- `api/src/lib/defaults.test.ts`: four tests pinning the set, treatments and penalty.
+- Behaviour change to know about: INC now counts as a zero (it used to sit outside the
+  average), so students with INC marks will see their average drop.
+
+*EX needs admin approval (2026-11-07)*
+- Schema: `GradeCode.requiresApproval`; new `ExcuseRequest` model and `ExcuseStatus`
+  enum; notification types `EXCUSE_REQUESTED` and `EXCUSE_DECIDED`. Migration
+  `20261107150000_excuse_requests` (also sets the flag on every school's EX).
+- `api/src/lib/scores.ts`: `writeScore` is the one gate. A non-admin choosing a
+  `requiresApproval` code leaves the mark untouched and files (or refreshes) a request;
+  an admin's write applies directly. A change to the mark cancels a waiting request.
+  `WriteContext` now needs `canApprove`, and `writeScores` returns
+  `{ scores, excuseRequests }`.
+- `api/src/routes/excuses.ts` (new, registered in `app.ts`): `GET /excuse-requests`,
+  `POST /excuse-requests/:id/approve | deny | cancel`.
+- Callers updated: `routes/scores.ts` (`PUT /scores` returns `excuseRequested`; bulk
+  returns `excuseRequests`), `routes/assignments.ts` (mark-remaining), `routes/imports.ts`
+  (commit), `routes/codes.ts` (`requiresApproval` on create and update), `lib/grid.ts`
+  and `lib/schemas.ts` (the grid carries pending `excuseRequests`; families get none).
+- Web: new `pages/Excuses.tsx` and nav tab; reason dialog and dashed "EX?" cell in
+  `GradebookGrid.tsx`; "Admin approves" column in `Settings.tsx`; types in `api/types.ts`.
+- Verified with an end-to-end script on a throwaway Postgres (request, refresh, approve,
+  deny, withdraw, auto-cancel, admin direct EX, mark-remaining, role limits). The script
+  is not in the repo.
+
+**Still open**
+- Email the administrators when a request arrives (today: in-app notification and the
+  Excuses screen), and a pending-count badge on the nav.
+- A teacher can still overwrite a mark that is already an approved EX (it is in the
+  mark's history). Decide whether to block that.
+- A teacher cannot waive MWP's penalty on a single mark; an admin can change the
+  percentage school-wide in settings.
+- Suggest MWP vs MWA from attendance: needs the head of school's answer (see "Questions
+  to take back to the head of school").
+- The old Late code is switched off, not deleted. Remove it by hand once no mark uses it.
+
+### 2. Attendance codes — BUILT 2026-11-07
+
+Five codes: **P** Present, **T** Tardy, **A** Absent, **MDA** Midday arrival, **MDD**
+Midday departure. Docs: README "Attendance".
+
+**Decisions made** (change them here if the school disagrees)
+- **Whole-day, not per class.** MDA and MDD are facts about a child's day, so there is
+  one record per student per date.
+- **Fixed codes, not editable** like grade codes: other features depend on their meaning.
+- Teachers record students enrolled in any class they teach; administrators, anyone.
+  Future days are refused; past days stay editable.
+
+**Changes**
+- Schema: `AttendanceStatus` enum and `AttendanceRecord` (unique per student and date,
+  `date` is a calendar `DATE`, optional `note`, `recordedById`). Migration
+  `20261107160000_attendance`.
+- `api/src/lib/attendance.ts` (codes, `wasOnCampus`, day parsing, school-clock "today",
+  summary counts) with `attendance.test.ts` (5 tests).
+- `api/src/routes/attendance.ts` (new, registered in `app.ts`): `GET /attendance`,
+  `PUT /attendance`, `GET /attendance/students/:id`.
+- Web: `pages/Attendance.tsx` (teacher and admin roll: class and date pickers, one tap
+  per code, notes, "Mark the rest present"), `pages/FamilyAttendance.tsx` (read-only,
+  last two months), `api/attendance.ts`, types, and an Attendance tab for staff and
+  family, both on `/attendance`.
+- Verified end to end on a throwaway Postgres (record, change, keep-note, clear, past
+  and future dates, a student the teacher does not teach, per-class roll, family
+  read-only and own-children-only). The script is not in the repo.
+
+**Still open**
+- **Not wired to grades yet.** Nothing suggests MWP vs MWA from attendance. Waiting on
+  the head of school: see "Questions to take back to the head of school" above.
+  `wasOnCampus()` is ready for it.
+- No attendance reports (item 4): absence lists, tardy counts per term, a class report.
+- No notification to parents on an absence or tardy (item 6).
+- Midday arrival and departure carry no time; the note is the only place to say when.
+- A teacher who is also a parent reaches the staff roll on `/attendance`, not the family
+  view (the API serves them both; the screen does not yet).
+- Holidays and non-school days are not modelled: any date can be recorded.
+
+### 3. Class resource embedding
+
+Each class gets a resources area on its course profile: links, documents, etc.
+- Teachers add and remove resources; students and parents see them from their own login.
+- Could hold the link to the homework dropbox upload for that class.
+- Needs: a `ClassResource` model (title, URL or uploaded file, order, visibility),
+  and file storage if documents are uploaded rather than linked (S3 already used by
+  the dropbox).
+
+### 4. Reports — BUILT 2026-11-07
+
+Three audiences, each with its own set.
+
+**Students and parents**
+- Gradebook report: every assignment with date, grade, codes and teacher remarks, per
+  class; the weighted average; and assignments in the gradebook that have no grade
+  entry yet.
+- Special marks report: MWP, MWA, MUR, INC and REDO combined in one report.
+
+**Teachers**
+- Gradebook report for a class: every assignment with date, grade, codes and remarks
+  for each student, with each student's average and the average per assignment.
+- Assignment list report: assignments with no grade entry yet.
+- Special marks report: MWP, MWA and MUR, run per class, per student, or per teacher.
+
+**Admin**
+- All report types, for all students and classes.
+
+Notes: the weighted-average calculation already lives in one place (README "Weighted
+categories"), so reports should reuse it. Decide on output (on-screen, PDF, XLSX or
+CSV; the import side already uses XLSX).
+
+**Changes**
+- `api/src/lib/reportData.ts` (new): the finders every report uses and the access rules
+  in one place: `findSpecialMarks`, `groupSpecialMarks`, `findUngraded`,
+  `buildGradebookReport`. Tests in `reportData.test.ts`.
+- `api/src/routes/reportViews.ts` (new, registered in `app.ts`), each as JSON and
+  `.xlsx`: `/reports/special-marks`, `/reports/ungraded`,
+  `/reports/gradebooks/:id/report`, `/reports/students/:id/gradebook`.
+- Web: `pages/Reports.tsx` (teacher and admin: Special marks with code ticks, class and
+  group-by; Not graded yet; Class gradebook with averages) and `pages/FamilyReports.tsx`
+  (special marks, plus the per-child gradebook report), on `/reports`, with a Reports tab.
+- The existing `grades.xlsx` and `transcript.xlsx` exports are untouched.
+- Verified end to end (roles, scoping, groupings, spreadsheets). A family cannot read
+  another child, a class report, or the ungraded report.
+
+**Still open**
+- No PDF or print layout; reports are screens and spreadsheets.
+- Assignment averages ignore late penalties, and the report has no term or date-range
+  filter yet beyond the student report's term.
+- No per-teacher report for an administrator on the "Not graded yet" tab beyond filtering
+  by class.
+- A teacher who is also a parent reaches the staff Reports screen, not the family one.
+- Reports cannot be scheduled or emailed; see item 6 for what is sent automatically.
+
+### 5. Phone app for daily participation grades
+
+Teachers enter daily class participation grades from a phone with one tap, plus
+pre-loaded comments ("great participation", "not engaged in the task", "student was
+sleeping in class").
+- Reference for the interaction model: https://tapandtally.com/
+- Open questions: native app vs a mobile-first web page / PWA (the web page is far
+  cheaper and shares the existing login); whether each tap creates an assignment-style
+  mark or a separate participation record that rolls up into a category; whether
+  teachers can edit the canned comment list.
+- Pairs with ABS (absent for participation does not affect the grade).
+
+### 6. Automatic notifications — BUILT 2026-11-07
+
+Builds on the existing notification types (`PENDING_SCORES`, `UNGRADED_ASSIGNMENT`,
+`MISSING_WORK`, `GRADE_POSTED`) and digest settings.
+- **Parent alert** when an assignment is marked MWP, MWA, MUR, INC or REDO.
+- **Weekly progress report** to parents for certain classes/grades.
+- **Twice-weekly teacher digest** on Monday at noon and Wednesday at noon, listing
+  every MWP, MWA, MUR, INC and REDO in the teacher's classes, so they can follow up
+  on Tuesday and Thursday and collect missing work.
+- Open questions: school timezone for the noon schedule; per-parent opt-out; whether
+  "certain classes/grades" is configured by admin or by the parent; interacts with the
+  contact-list idea below (extra notification addresses).
+
+**Changes** (timings are assumptions; see "Questions to take back")
+- Schema and migration `20261107170000_notifications`: notification types
+  `MARK_ALERT`, `SPECIAL_MARKS_DIGEST`, `WEEKLY_PROGRESS`; `CourseSection.weeklyProgressReport`;
+  preferences `markAlerts`, `weeklyReport`, `followUpDigest` (all default on).
+- `api/src/lib/alerts.ts` (new): `sendMarkAlerts`, `runFollowUpDigest`,
+  `runWeeklyReports`, and the schedule constants. `api/src/lib/clock.ts` (new) holds the
+  school-timezone helpers, moved out of `pending.ts`.
+- `api/src/lib/scores.ts`: `writeScores` fires parent alerts after the marks commit, for
+  typed-in marks only; callers pass `log`.
+- `api/src/routes/notifications.ts`: the new preferences, plus
+  `POST /notifications/send-follow-up-digest` and `/send-weekly-reports`.
+  `server.ts` runs both on the hourly scheduler.
+- Web: Settings gets the Monday/Wednesday list switch and an "About your children" card;
+  the class edit dialog gets "Send families a weekly progress report".
+- Verified end to end: one alert per mark and code, no duplicate on a re-save, a new one
+  on a different code, none for other codes, opted-out parents, or unpublished
+  gradebooks; the digest and weekly report create once per slot; the scheduled path
+  sends nothing off the clock; `all: true` is required to email every parent.
+
+**Still open**
+- Times are constants, not settings. Make them configurable if the school wants other days.
+- No alert when a gradebook is published after the mark was entered, none for student
+  logins, and none for imports or copies.
+- The follow-up list and weekly report cannot yet be previewed on screen before sending.
+- Email only goes out with `SMTP_URL` set; confirm it is configured on Railway.
+- A parent with several children gets one email per save, not a daily roll-up.
+
+### 7. Communication tracking
+
+A secure place for notes on a student's profile, including notes from conversations
+with the student or a parent.
+- Teachers see only their own notes on a student.
+- Admin sees their own notes plus all teacher notes.
+- **Admin toggle** to let teachers see other teachers' notes and/or admin notes about a
+  student (the head of school flagged this as important in the US).
+- Needs: a `StudentNote` model (author, student, body, date, optional conversation
+  type and who it was with), role-based read rules, and the toggle (school-wide or
+  per student, to be decided). Notes must never be visible to students or parents, and
+  should be excluded from the SSO claims and the student/parent reports. Consider an
+  audit trail for edits and deletions.
+
+### 8. Lower priority: lesson plans to daily task lists
+
+Teachers upload lesson plans; students and parents can have them converted into a daily
+task list based on a particular student's class load.
+- Needs a structured lesson-plan format (or an AI extraction step from uploaded
+  documents), dates per task, and a per-student merge across their classes.
+- Parked until items 1-7 are in.
+
+## Needs thinking before anyone builds it
+
+- **Contact list: teachers choose their own notification emails, possibly several.**
+  Today a notification address is whatever is on the account (the gradebook login) or,
+  for the homework dropbox, a single `instructorEmail` typed into a `DropboxClass`
+  row. The idea (raised 2026-11-06, not yet designed) is a contact list where each
+  teacher specifies where their notifications go, and perhaps more than one address
+  per person. Questions to settle first:
+  - One list per user that every notification type uses, or a choice per type
+    (pending digest, new homework, grade posted)?
+  - How an extra address is verified before mail goes to it, and how SES sandbox /
+    verified-identity rules affect that.
+  - How it ties into the dropbox: a class would name a teacher (a user) rather than
+    carry its own email, and a class with two teachers would notify both.
+  - Whether the same list could also hold non-user contacts (an aide, a co-teacher
+    without a gradebook login).
+
+## Accounts (docs/LOGINS.md)
+
+- **A "change my password" screen.** The API has `POST /auth/change-password`, but the
+  only screen that calls it is the forced one after an admin-issued password. Anyone
+  who wants a new password has to ask an admin for a reset.
+- Two real accounts now exist (`cstehno`, `kboos`); everyone else is still a demo
+  account with a published password. Passwords in `docs/LOGINS.md` should be removed
+  once the one-time ones are used.
+
+## Single sign-on (docs/SSO.md)
+
+- **Single sign-out.** Signing out of the gradebook does not end sessions in other
+  apps (only a password change, deactivation, "all devices", or an admin switching the
+  app off does). OIDC front/back-channel logout would fix it.
+- **Richer claims** if the photo album needs them: which classes a teacher teaches,
+  or which classes a parent's children are in. Today an app only gets the account type.
+- **Signing-key rotation.** One key is published; rotating needs a second key kept in
+  the JWKS for an overlap.
+- **Token endpoint rate limiting** (client secrets are long and random, so low risk).
+- Show a person which apps they have signed in to, and let them revoke one.
+- No tests in `npm test` for the OIDC code: it was checked with an end-to-end script
+  (46 checks: PKCE, replay, refresh reuse, role limits, CORS) that is not in the repo.
+  Worth turning into a proper test once the API tests have a database to run against.
+
+## Homework dropbox
+
+- A screen for admins to add, edit and retire dropbox classes. Today it is a row in
+  the `DropboxClass` table.
+- **Standalone dropbox classes still match their teacher by email.** Gradebook classes
+  now use the class's teachers (changing an email breaks nothing), but the older
+  `DropboxClass` rows (Introductory Physics, Algebra II) still carry a single
+  `instructorEmail`, and the Homework screen matches it to the signed-in account's
+  email. Fix: create those two as gradebook classes, switch them on, and retire the rows
+  (a class with the same name takes over the dropdown automatically). The contact-list
+  idea above would still add extra notification addresses.
+- **Homework only lists *published* assignments.** A draft cannot be handed in to, and
+  an assignment copied into a new term's gradebook appears under the same class with the
+  same name (so a student may see two "Week 1 Work" entries across terms).
+- Stronger bot defence if the token + honeypot prove too weak: a CAPTCHA such as
+  Cloudflare Turnstile (needs a free account and two keys).
+- A tick for "completed" is shared by all of a class's teachers.
+- Retention: decide how long files stay in the S3 bucket (no lifecycle rule yet).

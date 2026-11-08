@@ -1,0 +1,559 @@
+# GradeBook
+
+A gradebook for Duc in Altum Classical Academy, in the shape teachers already know
+from SchoolCues — a module launcher, then a spreadsheet-style grid — but built
+around the six things the school actually asked for:
+
+1. **Preload assignments with weights** — categories and their weights, and a whole
+   term of assignments, land in one action.
+2. **Copy assignments between gradebooks** — from a template or from last year's
+   class, with the due dates shifted onto this year's calendar.
+3. **Bulk upload from a spreadsheet** — upload, read the preview, then commit.
+4. **Custom codes, absent vs missing** — the school's own vocabulary, with
+   *absent* and *missing* deliberately doing different things to an average.
+5. **Mark pending** — work that is coming but has not arrived stays out of the
+   average instead of being scored zero.
+6. **Notify when something is pending** — an in-app queue and a digest email on a
+   schedule each teacher sets.
+
+Everything the web app does goes through the HTTP API, so a mobile app would
+target the same endpoints with the same auth.
+
+## Layout
+
+```
+api/    Fastify + TypeScript + Prisma API (the only thing that touches the database)
+web/    React + Vite SPA, talking to that API over HTTP like a mobile app would
+docs/   SchoolCues reference notes, TODO.md — the feature to-do list, SSO.md —
+        how another school app signs people in with their gradebook account, and
+        LOGINS.md — the accounts that exist and how to manage them
+```
+
+The launcher's module icons in `web/public/icons/` are SchoolCues' own artwork,
+taken from the saved copy of the school's portal so the tiles are recognisable to
+somebody who has used theirs every morning. Each is a 101×78 image carrying its
+block of colour and drop shadow, drawn on white and blended into the page with
+`mix-blend-mode: multiply`. Swap them for Duc in Altum's own art when there is
+some.
+
+## Stack
+
+- **API** — Fastify 5, TypeScript, Prisma 6, Postgres
+- **Auth** — JWT access tokens (15m) + rotating refresh tokens stored hashed per device
+- **Spreadsheets** — ExcelJS, for both the import and the prefilled download
+- **Email** — nodemailer over SMTP, optional: with no `SMTP_URL` the digest is logged
+- **Hosting** — Railway, one service serving both the API and the built web app
+
+## Where it is running
+
+**https://gradebook.diaclassical.org** (also still reachable at
+`gradebook-app-production.up.railway.app`) — Railway project `GradeBook`
+(`3f2e56e3-c276-4c7a-a5c7-3f37c39a051c`), one service plus a Postgres. The custom
+domain is a Route 53 CNAME in the `diaclassical.org` zone (`Z09675273QJKJXHA6RGLJ`,
+AWS profile `DIA`) pointing at Railway, plus the `_railway-verify.gradebook` TXT record
+Railway uses to prove ownership.
+
+It is seeded with a demo school shaped like the real SchoolCues instance — the
+same six subjects, the same Quarter 1 dates, five invented children per class —
+so the two can be held up side by side. Sign in with a login ID (capitals don't matter):
+
+| Role | Login ID | Password | Sees |
+| --- | --- | --- | --- |
+| Admin | `admin` | `gradebook123` | The whole school |
+| Teacher | `teacher` | `gradebook123` | The six classes they teach |
+| Parent | `parent` | `gradebook123` | The two Ward children |
+| Student | `student` | `gradebook123` | Eleanor Ward's own classes |
+| Teacher **and** parent | `teacherparent` | `gradebook123` | Science, which she teaches — and Beatrice, her daughter, who is in it |
+
+**These are demo credentials on demo data. Change them before any real student
+record goes near this.**
+
+`SEED_DEMO=true` fills an empty deployment on boot and does nothing once a school
+exists; it is set back to `false` now that it has run.
+
+## Try it on this machine
+
+```bash
+npm install
+npm run demo          # real Postgres, migrated and seeded, on http://localhost:3000
+```
+
+`npm run demo` runs an embedded Postgres under `api/.devdb` — nothing to install,
+no Docker. Ctrl+C stops the app and the database together.
+
+## Local development
+
+```bash
+npm install
+cp api/.env.example api/.env      # then fill in DATABASE_URL and JWT_SECRET
+npm run dev:api                   # API on :3000
+npm run dev:web                   # app on :5173
+```
+
+- App: http://localhost:5173
+- API: http://localhost:3000
+- OpenAPI docs: http://localhost:3000/docs
+
+**There are no default credentials.** An empty database takes its first account
+through `POST /auth/register`, which creates the school, its grade codes, its
+grading scale and its first administrator in one call. That administrator sets the
+rest of the school up from the app itself:
+
+1. **People → Students** — the children, as records. Most never sign in; a record
+   has to outlive any login attached to it.
+2. **People → Accounts** — a teacher, a parent, or a student login, each handed a
+   login ID and a one-time password that has to be replaced at first sign-in. A
+   parent sees nothing until a child is linked to them from the same screen.
+3. **Classes → New class** — a subject one teacher meets, with the teachers who
+   run it. Until somebody is on it, only administrators can see a class.
+4. **The class → Enrol students** — which children are in it. A dropped child
+   keeps every mark already given: the enrolment is marked dropped, never deleted.
+5. **School Setup → Terms** — the grading periods grades live inside. Exactly one
+   is current, and that is the one a new gradebook opens on.
+
+After that a teacher makes the gradebook and starts marking.
+
+`npm run prisma:seed --workspace api` loads a demo school — a term, two classes, ten
+students, a weighted gradebook with a term of marks in every state, and a shared
+template. It refuses to run against a database that already holds a school.
+
+### Database changes
+
+```bash
+cd api
+npx prisma migrate dev --name <change>   # create + apply a migration
+npx prisma studio                        # browse data
+npm test                                 # the grade engine's own tests
+```
+
+## How a grade is worked out
+
+Marks are points, a code, or both (8/10 *and* Late). The calculation lives in
+`api/src/lib/grades.ts` and has tests in `grades.test.ts`, because a wrong average
+looks exactly like a right one.
+
+- **Weighted categories** — each category holds a percentage of the final grade.
+  Inside a category, an assignment's `weight` is relative: a 1.0 and a 3.0 count
+  1:3 whatever their point values.
+- **A category with nothing marked in it yet is left out**, and the remaining
+  weights are scaled up. An early grade is then an honest reading of the work done
+  so far rather than a term's worth of zeros.
+- **Nothing is capped at 100.** A teacher can type 105 on a 100-point test, and an
+  extra-credit assignment adds points without adding to the points possible, so a
+  student can finish a category — or the term — above 100%.
+- **Drafts and archived assignments count for nothing**; only `PUBLISHED` work does.
+- **`dropLowest`** drops that many weakest results in a category before averaging.
+
+## Codes: the school's vocabulary
+
+Grade codes are data, not an enum, so a school can rename them or add its own. Each
+has a *treatment*, which is what it does to an average. A new school starts with the
+eight the school asked for; all are built in.
+
+| Code     | Meaning                                                                 | Treatment  |
+| -------- | ----------------------------------------------------------------------- | ---------- |
+| **MWP**  | Missing work, student was **present** on campus. Carries a late penalty (10% by default). | `ZERO` |
+| **MWA**  | Missing work, student was **absent** from campus. No late penalty.      | `ZERO`     |
+| **MUR**  | Make-up required: missed a test, quiz or presentation due to an absence | `ZERO`     |
+| **INC**  | Incomplete: the bulk was handed in but essential elements are missing   | `ZERO`     |
+| **REDO** | Handed in but done incorrectly; must be redone for credit               | `ZERO`     |
+| **ABS**  | Absent for work that does not need making up (e.g. participation)       | `EXCLUDED` |
+| **GP**   | Grade pending: the teacher has the work and has not graded it yet       | `PENDING`  |
+| **EX**   | Excused for extenuating circumstances, with admin approval              | `EXCLUDED` |
+
+| Treatment  | Meaning                                                 |
+| ---------- | ------------------------------------------------------- |
+| `ZERO`     | Counts as zero — nothing earned until the student fixes it |
+| `EXCLUDED` | Left out of the average entirely                        |
+| `PENDING`  | Left out *and* tracked as unfinished business (the queue and digests) |
+
+The distinction that matters: **absent** work (ABS, EX) leaves the average alone, while
+**missing** work (MWP, MWA, MUR, INC, REDO) counts as a zero. Hand the work in later and
+the teacher types the points on top of the code: the mark then counts for what it
+earned, less the code's penalty. MWP's penalty is why a late 9/10 scores 8.1 — and why
+MWA, where the student was not on campus, has none. A school can change either
+percentage in settings, or set ABS to `PENDING` so every absence appears in the digests;
+the marks already recorded catch up with the change.
+
+**Upgrading an existing school.** Migration `20261107140000_revised_grade_codes` renames
+the old built-ins in place, so no recorded mark moves: M to MWP, A to ABS, Ex to EX,
+P to GP, I to INC. Two things do change: INC now counts as a zero (it used to wait
+outside the average), and the old Late code is switched off rather than deleted — late
+work is now points plus MWP. A school that already has a code of one of the new names
+keeps its own.
+
+A built-in code can be relabelled, recoloured or given a different treatment, but
+never deleted: every mark ever recorded refers to it. A code that has never been
+used is deleted outright; one that marks exist against is deactivated instead, so
+it leaves the picker while the marks it explains stay readable.
+
+`penaltyPercent` applies when a mark carries points *and* the code — Late at 10%
+turns 9/10 into 8.1.
+
+## Excused work needs an administrator
+
+**EX** is the one code a teacher cannot apply alone. It is flagged `requiresApproval`
+(an administrator can set the same flag on any other code in School Setup).
+
+- A **teacher** who types EX in the grid is asked for the extenuating circumstances,
+  and a request is filed. The mark stays exactly as it was; the cell shows a dashed
+  "EX?" so nobody mistakes it for a decision. Asking again for the same cell refreshes
+  the request rather than adding a second.
+- An **administrator** is notified in the app and decides on the **Excuses** screen:
+  *Approve* turns the mark into EX (clearing any stray points, and recorded in the
+  mark's history as theirs), *Deny* leaves the mark alone. Either way the teacher is
+  notified, with the administrator's note.
+- An **administrator's own EX** takes effect immediately; there is nobody to ask.
+- A request is **cancelled automatically** if the mark is changed to something else
+  while it waits, so approving it later cannot overwrite what the teacher entered since.
+  A teacher can also withdraw their own request.
+- It applies everywhere marks are written: the grid, "mark remaining", and spreadsheet
+  import (an EX in an upload by a teacher becomes a request, and the count is reported).
+- `GET /excuse-requests` lists everyone's for an administrator and a teacher's own for
+  a teacher; `POST /excuse-requests/:id/approve | deny | cancel` decide them.
+
+## Attendance
+
+Five codes, fixed rather than editable (other features will lean on what they mean):
+
+| Code    | Meaning            | On campus that day? |
+| ------- | ------------------ | ------------------- |
+| **P**   | Present            | yes |
+| **T**   | Tardy              | yes |
+| **A**   | Absent             | no  |
+| **MDA** | Midday arrival     | yes |
+| **MDD** | Midday departure   | yes |
+
+- **One record per student per school day**, not per class: a midday arrival or
+  departure is a fact about the child's day. Each record can carry a note.
+- **Teachers** take the roll on the **Attendance** screen for any student they teach
+  (all of them, or one class at a time); an **administrator** takes it for the whole
+  school. Each tap saves at once, tapping the active code clears it, and "Mark the rest
+  present" fills in whoever is left. Any past day can be edited; a day that has not
+  happened yet is refused. "Today" is read on the school's clock (its timezone), not
+  the server's.
+- **Parents and students** see the last two months for their own children, read-only.
+  Nobody else's child is reachable: the API checks the link on every request.
+- `GET /attendance?date=&classId=` is the roll, `PUT /attendance` records a day (a
+  `status` of null clears), `GET /attendance/students/:id?from=&to=` is one student's
+  history with counts. `wasOnCampus()` in `api/src/lib/attendance.ts` is the question
+  missing work will turn on (MWP present vs MWA absent): only A means "not here".
+
+## Reports
+
+The **Reports** screen (and a spreadsheet of each) for everyone, scoped to what the
+account may see; the finders live in `api/src/lib/reportData.ts`, so an export can never
+reach further than the screen.
+
+| Report | Who | What it shows |
+| ------ | --- | ------------- |
+| **Gradebook report**, per student | Parent, student | Every class's assignments with date, grade, code and the teacher's remark; the average by the class's weights; the assignments that have no grade entry yet. Published gradebooks, own children only. |
+| **Special marks** | Parent, student | MWP, MWA, MUR, INC and REDO combined, own children. |
+| **Class gradebook** | Teacher | Every assignment for every student (date, grade, code, remark), each student's average, and the class average on each assignment. |
+| **Not graded yet** | Teacher | Assignments with no grade entry, with the students who have none. Work not yet due is left out unless asked for. |
+| **Special marks** | Teacher | MWP, MWA and MUR by default (INC and REDO on request), for their own classes, grouped by class, student or teacher. |
+| All of the above | Administrator | The whole school: every student, class and teacher. |
+
+- `GET /reports/special-marks`, `/reports/ungraded`, `/reports/gradebooks/:id/report`
+  and `/reports/students/:id/gradebook` are the JSON; add `.xlsx` for the file.
+- Assignment averages count numbers and zero-codes, as the grid does; late penalties
+  are not applied to them.
+- A student's report never carries classmates' averages.
+
+## Notifications
+
+Beyond the pending digest, three messages (each an in-app notification, plus an email
+unless the person turned email off; with no `SMTP_URL` the email is logged instead).
+The scheduler (`ENABLE_SCHEDULER=true`) checks the school's clock every hour.
+
+- **Parent alert.** When a teacher marks work MWP, MWA, MUR, INC or REDO, each guardian
+  who can view grades is told, once per mark and code (one email per parent per save).
+  Only for **published** gradebooks, only for **typed-in** marks (an import or copy would
+  email a whole term at once), and a parent can opt out in Settings.
+- **Weekly progress report.** Friday 16:00 school time to the parents of students in
+  classes that send one (a checkbox on the class). One email per parent covering each
+  child and class: the average, what is missing or to redo, what is waiting to be
+  graded, and what has no grade yet. Published gradebooks of the current term.
+- **Teacher follow-up list.** Monday and Wednesday at 12:00 school time, every
+  MWP, MWA, MUR, INC and REDO in the teacher's own classes, so Tuesday and Thursday can
+  go on collecting it. A teacher can switch it off in Settings.
+- The times are constants in `api/src/lib/alerts.ts` (`FOLLOW_UP_SLOTS`,
+  `WEEKLY_REPORT_SLOT`). To check a message without waiting:
+  `POST /notifications/send-follow-up-digest` (your own) and
+  `POST /notifications/send-weekly-reports` (admin; name one parent with `guardianId`,
+  or `all: true` to send to every parent).
+
+## Pending, and being told about it
+
+Two different things wait, and the queue holds both.
+
+**A whole assignment** can be marked *handed in, not marked yet* — the pile on the
+desk. It stamps `pendingSince` on the assignment, and it is the teacher's own
+follow-up: nothing is recorded against anybody, so no average moves either way,
+but the column shows it in the grid, families are told their work arrived instead
+of looking at an empty cell, and it sits in the queue until it is marked. It
+clears itself the moment every student in the class has a mark on it — however
+the marks arrive, typed, filled down or uploaded — or by hand from the grid or the
+queue.
+
+**One student's mark** can be pending too, through a grade code whose treatment is
+`PENDING`: that one is about a single piece of work, and it stays out of the
+average until it arrives. Marking it sets `isPending` on the score and stamps
+`pendingSince`. Both are denormalised from the code deliberately: the follow-up
+queue is then one indexed read rather than a join across every mark in the school.
+
+- `GET /pending` is the teacher's queue across every class they teach, oldest
+  first, in both halves — `assignments` and `items`.
+- An hourly sweep (`ENABLE_SCHEDULER=true`) works out whose digest is due this
+  hour, in the school's timezone, and raises one notification per teacher per day —
+  keyed so a redeploy or a retry cannot send the same nag twice.
+- Each teacher sets the frequency, the hour, and how long a mark may sit before it
+  is worth a nudge. `POST /notifications/send-pending-digest` forces their own
+  digest immediately, which is how you check the settings without waiting.
+
+With no `SMTP_URL` configured the email is written to the log instead of sent, so
+a development run never mails a parent and a misconfigured deploy fails loudly.
+
+## Preloading and copying
+
+A **template is a gradebook** with `isTemplate` set: categories and assignments,
+no class, no students. That makes "preload from a template" and "copy last year's
+class in" the same code path (`api/src/lib/copy.ts`), and lets any gradebook be
+saved as a template.
+
+- Categories match **by name**, which is what a teacher means by "the same
+  category".
+- **MERGE** adds what is missing and leaves the rest alone. **REPLACE** clears the
+  target first and is refused once any mark exists, because deleting an assignment
+  takes its scores with it.
+- `shiftDueDatesByDays` moves a whole calendar forward a year.
+- **Marks are never copied.** A grade belongs to the student who earned it, in the
+  class where they earned it.
+
+An admin can mark a template `isShared`, which offers it to every teacher in the
+school.
+
+## Spreadsheet import
+
+Uploading never writes a mark. The file is parsed, every row matched against the
+roster and every column against the assignments, and the whole thing is handed
+back as a preview to approve — a mis-aligned column quietly overwriting a term of
+grades is the failure this design is built against.
+
+- The first column identifies the student: student number, `Last, First`, or
+  `First Last`. An ambiguous name matches **nothing** rather than the wrong child.
+- Every other column header is matched to an assignment by name. A column that
+  matches nothing is reported, never guessed at.
+- A cell holds points or a grade code. **A blank cell is left alone** (a gap
+  usually means "I did not grade that one"); a dash clears the mark.
+- A mark above the points possible is accepted and flagged in the preview as
+  possible extra credit.
+- `GET /gradebooks/:id/imports/template.xlsx` downloads the class already laid
+  out — roster down the side, assignments across the top, existing marks in the
+  cells. Its "Points possible" legend row is ignored on the way back in.
+
+The approved rows are stored, so the commit applies exactly what was approved
+rather than re-reading a file that may have changed underneath it.
+
+## Login IDs and emails
+
+Everyone signs in with a **login ID**, which is separate from their **email**. The
+ID is lower-case, unique, and compared case-insensitively (a phone capitalising the
+first letter must not lock anyone out); the email is only where we reach them, and
+is not unique, because two parents can share an address. An administrator can change
+either one from **People → Edit** and nothing else moves: every record points at the
+account's own id, not at its email or login ID, so changing an address never breaks
+a login. Changing the *login ID* is the one edit that needs the person told.
+
+Existing accounts were given an ID from the part of their email before the `@`
+(`jane.smith@school.org` → `jane.smith`; a second `jane.smith@other.org` keeps its
+whole email as its ID until an admin shortens it), and anyone can still type their
+email into the sign-in box while it belongs to them alone. `POST /auth/login` takes
+`username`; the older `email` field is still accepted in its place.
+
+## Sign-in for the school's other apps
+
+The gradebook is also an **OpenID Connect provider**, so other Duc in Altum apps (the
+photo album first) can sign people in with their gradebook account instead of keeping
+logins of their own. Administrators register an app under **Apps**; the app then
+sends people to `/authorize`, gets a one-time code back, and swaps it for a signed ID
+token naming them (authorization-code flow with PKCE, RS256, key published at
+`/.well-known/jwks.json`). An app's tokens are separate from the gradebook's own and
+cannot call its API.
+
+**How to build an app against it: [docs/SSO.md](docs/SSO.md)**, with a complete working
+client in [docs/examples/sso-client.mjs](docs/examples/sso-client.mjs).
+
+Code: `api/src/lib/oidc.ts` (key, tokens, claims), `api/src/routes/oauth.ts` (the
+endpoints), `api/src/routes/oauthClients.ts` (the admin API), `web/src/pages/Authorize.tsx`
+and `ConnectedApps.tsx`. Needs `OIDC_SIGNING_KEY` set (see SSO.md); the issuer is
+`APP_URL`, which apps compare against every token, so do not change it casually.
+
+## Who can see what
+
+Four layers of account, each a strictly smaller window on the school than the one
+above it:
+
+| Role      | Sees                                                                                 | Writes                                  |
+| --------- | ------------------------------------------------------------------------------------ | --------------------------------------- |
+| `ADMIN`   | Everything in their school: people, students, classes, terms, codes, every gradebook   | Anything, plus the school's own setup    |
+| `TEACHER` | Only the classes they are assigned to, plus shared templates and the ones they made    | Marks in their own classes               |
+| `PARENT`  | Only the children they are a guardian of, in classes whose teacher has published       | Nothing                                 |
+| `STUDENT` | Only their own classes, on the same published-only terms                               | Nothing                                 |
+
+The decisions live in one file, `api/src/lib/access.ts`, and every route asks it
+rather than re-deciding: `requireAdmin`, `requireStaff`, `requireGradebook`,
+`requireSection`, `studentIdsForFamily`. An unrecognised case falls through to a
+refusal rather than to a wider view.
+
+Every record hangs off exactly one school, so a query that forgets the school
+filter fails closed rather than leaking across schools.
+
+Some consequences worth stating, because they are the ones that would otherwise
+be found by accident:
+
+- **A family sees a gradebook only once `publishGrades` is on** *and* one of their
+  children is enrolled in it, and never a draft assignment.
+- **The grid a family loads holds their own children's rows and no others.** Being
+  let into a published gradebook is not permission to read the class's marks.
+- **A student login is bound to one student record** at creation and cannot be
+  moved to another role afterwards; it resolves to exactly one child, so a student
+  cannot see a sibling.
+- **Guardian and grade-viewer are separate flags**, so a contact-only guardian gets
+  nothing.
+- **The staff room is staff-only**: the account directory, the pending queue, a
+  mark's change history, the class's final grades and the prefilled spreadsheet
+  are refused to a family account outright.
+- **A teacher's own template is theirs.** An admin sharing it hands it to the whole
+  staff room and takes editing of it back to admins; until then no colleague can
+  read it.
+- **An admin cannot deactivate or demote themselves**, so the way back into the
+  school's settings stays open.
+- **A teacher can be a parent too.** Role is the job somebody does; guardianship
+  is whose parent they are, and in a school this size plenty of the staff room is
+  both. Linking a child to a teacher's account gives them a Parents View tab
+  beside their classes — their own children, on the same published-only terms as
+  any other parent — and changes nothing about what they see as staff. Only a
+  student login cannot be a guardian.
+
+Accounts are handed out from **People** (admin only), which lists what each kind of
+account sees, creates one with a one-time password, links parents to children, and
+deactivates an account — which signs it out everywhere at once. Its **Students**
+half holds the children themselves. The two links that decide what a teacher and a
+family can reach are made on the class: **Teachers** and **Roster**, both on the
+class page.
+
+Every change to a mark writes a `ScoreEvent` — who, when, from what, to what, and
+whether it came from the grid, an import or a copy. A grade that changed after a
+report card went home is a question somebody eventually asks.
+
+## Reports
+
+Exports are spreadsheets, because the school already lives in them and the import
+path speaks the same format. Each one is scoped exactly like the screen it comes
+from — an export is not a way around who may see what.
+
+| Report | Who | What is in it |
+| --- | --- | --- |
+| `GET /reports/gradebooks/:id/grades.xlsx` | The teachers of that class, and admins | The grid as it is on screen, the category breakdown behind every grade, and the final grades with their remarks — three sheets |
+| `GET /reports/students/:id/transcript.xlsx` | Admins; a family for their own child | Every class the student has been in and every mark in it, with the final grades. A family's copy holds published gradebooks only, and released remarks only |
+| `GET /reports/students.xlsx` | Admins | The whole roll with guardians, logins and classes, plus a sheet of the classes and who teaches them |
+
+In the app: **Export grades** on a gradebook (and on each row of a class page),
+**Transcript** and **Export roster** under People → Students, and a parent's own
+**Download grade report** on their family page.
+
+## Homework dropbox
+
+A public page at **`/dropbox`** — no login — also reachable as
+**https://dropbox.gradebook.diaclassical.org** (on that hostname the front page *is*
+the upload page; it is a second Railway custom domain on the same service, with its own
+Route 53 CNAME and `_railway-verify.dropbox.gradebook` TXT record) — where a student picks a class, enters
+their name (and optionally the assignment), adds photos / PDFs / documents, and
+sends them. The files go to a private S3 bucket and the class's instructor is
+emailed through SES with a download link for each file (links last 7 days; the
+files stay in the bucket). It is a single static file, `api/public/dropbox.html`,
+and its only API calls are the two public ones below, which touch nothing but their
+own tables.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/dropbox/classes` | The class dropdown: id, class name, teacher names, the class's published assignments, and a form token. Never an email. |
+| `POST /api/v1/dropbox/submissions` | Multipart, with the `X-Dropbox-Token` header: `classId`, `studentName`, optional `assignmentId` (from the list) or `assignment` (free text), optional `note`, then one or more `files`. |
+
+- **Classes come from the gradebook.** Switch on **Accepts homework through the
+  dropbox** in a class's Edit dialog (administrators; off by default) and the class
+  appears in the dropdown. The student then picks one of its *published* assignments
+  (newest due date first) or "Something else…" and types a name. The page only ever
+  receives class names, teacher names and assignment names and due dates — no
+  emails, rosters or scores.
+- **What a hand-in does in the gradebook.** The submission is linked to the class and
+  the assignment; the assignment is flagged *handed in, not marked yet* (the same
+  flag as the **Handed in** button, so it joins the Pending queue and families see the
+  work arrived — set even if it was already marked, since a late hand-in needs a second
+  look); the gradebook column shows "N in the dropbox", linking to the Homework screen
+  filtered to that assignment.
+- **Who is told, and who can see it.** Every active teacher on the class
+  (Classes → the class → Teachers) is emailed and sees it on the Homework screen;
+  administrators see everything. Changing someone's email changes where their mail
+  goes but nothing else.
+- **Completed.** On the Homework screen a teacher ticks **Completed** to take a
+  submission off the default list; **Show completed** brings everything back. Nothing
+  is deleted.
+- **Older standalone classes.** *Introductory Physics* and *Algebra II* (both
+  Mr Stehno) are rows in the `DropboxClass` table, which still works: name, instructor
+  name and a single instructor email, no assignments. Create a gradebook class with the
+  same name and switch it on and it takes over the dropdown entry (past submissions
+  stay where they are).
+- **Keeping bots out.** The page fetches a signed form token with the class list and
+  sends it as `X-Dropbox-Token`. The server refuses an upload before reading it if the
+  token is missing, forged, under 3 seconds old (no human picks files that fast) or over 6
+  hours old, or if the browser's `Origin` is another site. A hidden "website" field is a
+  trap: anything that fills it gets a success page and nothing is stored. On top of
+  that, 15 hand-ins per hour per address. This stops scripts, not someone driving a
+  real browser; a CAPTCHA (e.g. Cloudflare Turnstile) would be the next step.
+- **S3 layout:** `<class>/<yyyy-mm-dd>/<submission id>/<n>-<filename>` in the bucket
+  `dia-homework-dropbox-459779212381` (AWS account DIA, us-east-2, public access
+  blocked, encrypted). Every submission is also recorded in `DropboxSubmission`
+  (`notifiedAt` stays empty if the email failed, so nothing is lost).
+- **Limits:** 12 files, 20 MB each, 60 MB per submission; photo, PDF and common
+  document types only (the stored content type comes from the extension, not the
+  browser); 15 submissions per hour per IP address.
+- **Configuration:** `DROPBOX_BUCKET`, `AWS_REGION`, `DROPBOX_MAIL_FROM` (an address
+  on a domain verified in SES — `ducinaltum.academy` is). Credentials are the
+  standard AWS chain: `AWS_PROFILE=DIA` locally; on Railway set
+  `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` for an IAM user allowed only
+  `s3:PutObject` / `s3:GetObject` on the bucket and `ses:SendEmail`. Without
+  `DROPBOX_BUCKET` the page loads but refuses uploads.
+
+## Deploying to Railway
+
+One service does both jobs: `npm run build` builds the web app and the API, and
+`npm start` runs `prisma migrate deploy` before serving. If `web/dist` exists next
+to the API, the API serves it and hands any unknown path to the client router.
+
+```bash
+railway init            # or: railway link, for an existing project
+railway add --database postgres
+railway variables --set JWT_SECRET=$(openssl rand -base64 48) \
+                  --set ENABLE_SCHEDULER=true \
+                  --set APP_URL=https://<your-domain> \
+                  --set CORS_ORIGINS=https://<your-domain>
+railway up
+```
+
+`DATABASE_URL` is provided by the Postgres plugin. Point `api/.env` at the same
+database over its public TCP proxy to develop against the deployed data, or at a
+local Postgres once that becomes inconvenient.
+
+## Rules worth knowing
+
+- **Points are decimals in the database and numbers on the wire.** Percentages are
+  ratios of small point totals, not money — they are rounded once, on the way out.
+- **One error shape** for every failure: `{ "error": ..., "message": ... }`.
+- **A bulk save is one transaction.** A half-saved column would be indistinguishable
+  from a graded one.
+- **Dropping a student sets `droppedOn`** rather than deleting the enrolment, because
+  the marks already recorded still have to add up.
+- **The model is called `CourseSection`, the UI calls it a class.** `class` is
+  reserved in JavaScript; the API speaks the language the school does.

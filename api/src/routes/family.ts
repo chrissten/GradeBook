@@ -1,0 +1,217 @@
+import { z } from "zod";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { prisma } from "../lib/prisma.js";
+import { errorSchema, idParam } from "../lib/http.js";
+import { gradeSchema, studentSchema } from "../lib/schemas.js";
+import { serializeStudent } from "../lib/serialize.js";
+import { studentIdsForFamily } from "../lib/access.js";
+import { loadGrid } from "../lib/grid.js";
+import { forbidden } from "../lib/errors.js";
+
+/// What a parent or a student sees. Everything here is read-only and filtered
+/// twice over: to the children this account is entitled to, and to the
+/// gradebooks whose teacher has actually published them. An unpublished
+/// gradebook does not appear at all — a family should never see a grade the
+/// teacher is still in the middle of entering.
+export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.addHook("onRequest", app.authenticate);
+
+  app.get(
+    "/family/students",
+    {
+      schema: {
+        tags: ["family"],
+        summary: "The children this account may see, with their published grades",
+        security: [{ bearerAuth: [] }],
+        querystring: z.object({ termId: z.string().uuid().optional() }),
+        response: {
+          200: z.object({
+            students: z.array(
+              z.object({
+                student: studentSchema,
+                classes: z.array(
+                  z.object({
+                    gradebookId: z.string(),
+                    gradebookName: z.string(),
+                    className: z.string().nullable(),
+                    termName: z.string().nullable(),
+                    teacherNames: z.array(z.string()),
+                    grade: gradeSchema,
+                  }),
+                ),
+              }),
+            ),
+          }),
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const studentIds = await studentIdsForFamily(request.caller);
+      if (studentIds.length === 0) {
+        throw forbidden("No students are linked to this account");
+      }
+
+      const students = await prisma.student.findMany({
+        where: { id: { in: studentIds } },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      });
+
+      const out = [];
+      for (const student of students) {
+        const gradebooks = await prisma.gradebook.findMany({
+          where: {
+            schoolId: request.caller.schoolId,
+            publishGrades: true,
+            isTemplate: false,
+            termId: request.query.termId,
+            section: { enrollments: { some: { studentId: student.id, droppedOn: null } } },
+          },
+          include: {
+            section: { include: { teachers: { include: { teacher: true } } } },
+            term: true,
+          },
+        });
+
+        const classes = [];
+        for (const gradebook of gradebooks) {
+          const grid = await loadGrid({
+            gradebookId: gradebook.id,
+            onlyStudentIds: [student.id],
+            publishedOnly: true,
+          });
+          const row = grid.rows[0];
+          if (!row) continue;
+
+          classes.push({
+            gradebookId: gradebook.id,
+            gradebookName: gradebook.name,
+            className: gradebook.section?.name ?? null,
+            termName: gradebook.term?.name ?? null,
+            teacherNames: (gradebook.section?.teachers ?? []).map(
+              (t) => `${t.teacher.firstName} ${t.teacher.lastName}`,
+            ),
+            grade: row.grade,
+          });
+        }
+
+        out.push({ student: serializeStudent(student), classes });
+      }
+
+      return { students: out };
+    },
+  );
+
+  app.get(
+    "/family/students/:id/gradebooks/:gradebookId",
+    {
+      schema: {
+        tags: ["family"],
+        summary: "One child's marks in one class",
+        security: [{ bearerAuth: [] }],
+        params: idParam.extend({ gradebookId: z.string().uuid() }),
+        response: {
+          200: z.object({
+            student: studentSchema,
+            gradebookName: z.string(),
+            className: z.string().nullable(),
+            grade: gradeSchema,
+            /// Present only once the teacher has released it.
+            finalGrade: z
+              .object({
+                percent: z.number().nullable(),
+                letter: z.string().nullable(),
+                remark: z.string().nullable(),
+              })
+              .nullable(),
+            assignments: z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                categoryId: z.string().nullable(),
+                pointsPossible: z.number(),
+                isExtraCredit: z.boolean(),
+                dueOn: z.string().nullable(),
+                points: z.number().nullable(),
+                code: z.string().nullable(),
+                comment: z.string().nullable(),
+                /// The teacher has the work and has not marked it yet.
+                isPending: z.boolean(),
+              }),
+            ),
+          }),
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const studentIds = await studentIdsForFamily(request.caller);
+      if (!studentIds.includes(request.params.id)) {
+        throw forbidden("That student is not linked to this account");
+      }
+
+      const gradebook = await prisma.gradebook.findFirst({
+        where: {
+          id: request.params.gradebookId,
+          schoolId: request.caller.schoolId,
+          publishGrades: true,
+          section: { enrollments: { some: { studentId: request.params.id, droppedOn: null } } },
+        },
+        include: { section: true },
+      });
+      if (!gradebook) throw forbidden("Those grades are not published");
+
+      const grid = await loadGrid({
+        gradebookId: gradebook.id,
+        onlyStudentIds: [request.params.id],
+        publishedOnly: true,
+      });
+      const row = grid.rows[0];
+      if (!row) throw forbidden("That student is not in this class");
+
+      const scoreByAssignment = new Map(row.scores.map((s) => [s.assignmentId, s]));
+
+      // A remark a teacher is still drafting is not a remark; only a released
+      // final grade crosses to the family side.
+      const released = await prisma.finalGrade.findUnique({
+        where: {
+          gradebookId_studentId: { gradebookId: gradebook.id, studentId: request.params.id },
+        },
+      });
+
+      return {
+        student: row.student,
+        gradebookName: gradebook.name,
+        className: gradebook.section?.name ?? null,
+        grade: row.grade,
+        finalGrade:
+          released?.isReleased === true
+            ? {
+                percent:
+                  released.overridePercent === null
+                    ? row.grade.percent
+                    : Number(released.overridePercent),
+                letter: released.overrideLetter ?? row.grade.letter,
+                remark: released.remark,
+              }
+            : null,
+        assignments: grid.assignments.map((assignment) => {
+          const score = scoreByAssignment.get(assignment.id);
+          return {
+            id: assignment.id,
+            name: assignment.name,
+            categoryId: assignment.categoryId,
+            pointsPossible: assignment.pointsPossible,
+            isExtraCredit: assignment.isExtraCredit,
+            dueOn: assignment.dueOn,
+            points: score?.points ?? null,
+            code: score?.code ?? null,
+            comment: score?.comment ?? null,
+            isPending: assignment.isPending,
+          };
+        }),
+      };
+    },
+  );
+};

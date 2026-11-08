@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homework Dropbox · Duc in Altum Classical Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Raleway:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #073336;
+    --gold: #573e31;
+    --gold-light: #8a6e60;
+    --bg: #f1f1e6;
+    --white: #ffffff;
+    --text: #1a1a18;
+    --text-mid: #4a4540;
+    --border: #d6d1c7;
+    --error: #b91c1c;
+    --good: #15803d;
+    --serif: "Playfair Display", Georgia, serif;
+    --sans: "Raleway", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, #073336, #324b4d);
+    color: #fff;
+    padding: 20px 16px;
+    text-align: center;
+  }
+  header img { height: 48px; width: auto; display: block; margin: 0 auto 8px; }
+  header .school { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+  main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-family: var(--serif); font-size: 28px; color: var(--navy); margin: 0 0 4px; }
+  .lede { margin: 0 0 24px; color: var(--text-mid); }
+  form, .done {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 1px 2px rgba(7,51,54,.06), 0 4px 16px rgba(7,51,54,.06);
+  }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 16px 0 6px; }
+  label:first-child { margin-top: 0; }
+  label .opt { font-weight: 400; color: var(--text-mid); }
+  select, input[type=text], textarea {
+    width: 100%;
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  select:focus, input:focus, textarea:focus, .drop:focus-within {
+    outline: 2px solid var(--navy);
+    outline-offset: 1px;
+  }
+  .drop {
+    position: relative;
+    border: 2px dashed var(--gold-light);
+    border-radius: 10px;
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--text-mid);
+    background: #fbfaf5;
+    cursor: pointer;
+  }
+  .drop.over { background: #eef3ee; border-color: var(--navy); }
+  .drop strong { color: var(--navy); }
+  .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .hint { font-size: 13px; color: var(--text-mid); margin: 6px 0 0; }
+  ul.files { list-style: none; margin: 12px 0 0; padding: 0; }
+  ul.files li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px;
+  }
+  ul.files .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul.files .size { color: var(--text-mid); font-size: 13px; white-space: nowrap; }
+  ul.files button {
+    border: 0; background: none; color: var(--error); font: inherit; font-size: 13px;
+    cursor: pointer; padding: 4px 6px;
+  }
+  button.primary {
+    width: 100%; margin-top: 20px; padding: 12px 16px; font: inherit; font-weight: 600;
+    color: #fff; background: var(--gold); border: 0; border-radius: 8px; cursor: pointer;
+  }
+  button.primary:hover:not(:disabled) { background: var(--gold-light); }
+  button.primary:disabled { opacity: .55; cursor: not-allowed; }
+  .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+  .progress { height: 6px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; display: none; }
+  .progress div { height: 100%; width: 0; background: var(--navy); transition: width .15s; }
+  .msg { margin-top: 16px; font-size: 14px; display: none; }
+  .msg.error { display: block; color: var(--error); }
+  .done { text-align: center; display: none; }
+  .done h2 { font-family: var(--serif); color: var(--navy); margin: 0 0 8px; }
+  .done .warn { color: var(--error); }
+  .done button { margin-top: 16px; padding: 10px 16px; font: inherit; font-weight: 600; color: var(--navy);
+    background: none; border: 1px solid var(--navy); border-radius: 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo.png" alt="" onerror="this.remove()">
+  <div class="school">Duc in Altum Classical Academy</div>
+</header>
+
+<main>
+  <h1>Homework Dropbox</h1>
+  <p class="lede">Choose your class, add photos or files of your finished work, and send it in. Your teacher is emailed right away.</p>
+
+  <form id="form" novalidate>
+    <label for="cls">Class</label>
+    <select id="cls" required><option value="">Loading classes…</option></select>
+
+    <label for="student">Your name</label>
+    <input id="student" type="text" autocomplete="name" maxlength="100" required>
+
+    <label for="assignmentPick" id="pickLabel" style="display:none">Assignment</label>
+    <select id="assignmentPick" style="display:none"></select>
+
+    <label for="assignment" id="typedLabel">Assignment <span class="opt">(optional)</span></label>
+    <input id="assignment" type="text" maxlength="150" placeholder="e.g. Chapter 3 problems 1–10">
+
+    <div class="hp" aria-hidden="true">
+      <label for="website">Leave this empty</label>
+      <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
+    <label for="picker">Homework files</label>
+    <div class="drop" id="drop">
+      <input id="picker" type="file" multiple>
+      <div><strong>Tap to choose files</strong> or drag them here</div>
+      <div class="hint" id="limits"></div>
+    </div>
+    <ul class="files" id="list"></ul>
+
+    <label for="note">Note to your teacher <span class="opt">(optional)</span></label>
+    <textarea id="note" maxlength="1000"></textarea>
+
+    <div class="progress" id="progress"><div></div></div>
+    <p class="msg" id="msg" role="alert"></p>
+    <button class="primary" id="send" type="submit" disabled>Send homework</button>
+  </form>
+
+  <div class="done" id="done" role="status">
+    <h2 id="doneTitle">Homework received</h2>
+    <p id="doneText"></p>
+    <button type="button" id="again">Hand in more</button>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const form = $("form"), cls = $("cls"), student = $("student"), picker = $("picker");
+  const list = $("list"), msg = $("msg"), send = $("send"), drop = $("drop");
+  const bar = $("progress"), barFill = bar.firstElementChild;
+
+  let files = [];
+  let limits = { files: 12, fileBytes: 20 * 1024 * 1024, extensions: [] };
+  let sending = false;
+  let classes = [];
+  let formToken = "";
+
+  const size = (n) => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
+  const ext = (name) => (name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+  const showError = (text) => { msg.textContent = text; msg.className = "msg error"; };
+  const clearError = () => { msg.textContent = ""; msg.className = "msg"; };
+
+  try { student.value = localStorage.getItem("dropboxStudent") || ""; } catch (e) {}
+
+  function render() {
+    list.innerHTML = "";
+    files.forEach((f, i) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span"); name.className = "name"; name.textContent = f.name;
+      const sz = document.createElement("span"); sz.className = "size"; sz.textContent = size(f.size);
+      const rm = document.createElement("button"); rm.type = "button"; rm.textContent = "Remove";
+      rm.setAttribute("aria-label", "Remove " + f.name);
+      rm.onclick = () => { files.splice(i, 1); render(); };
+      li.append(name, sz, rm);
+      list.append(li);
+    });
+    send.disabled = sending || files.length === 0 || !cls.value;
+  }
+
+  function add(picked) {
+    clearError();
+    for (const f of picked) {
+      if (limits.extensions.length && !limits.extensions.includes(ext(f.name))) {
+        showError(`"${f.name}" is not a type we accept. Use a photo, PDF, or document.`); continue;
+      }
+      if (f.size > limits.fileBytes) { showError(`"${f.name}" is larger than ${size(limits.fileBytes)}.`); continue; }
+      if (f.size === 0) { showError(`"${f.name}" is empty.`); continue; }
+      if (files.length >= limits.files) { showError(`You can hand in at most ${limits.files} files at once.`); break; }
+      files.push(f);
+    }
+    render();
+  }
+
+  picker.addEventListener("change", () => { add([...picker.files]); picker.value = ""; });
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => add([...e.dataTransfer.files]));
+  cls.addEventListener("change", render);
+
+  function loadClasses() {
+    return fetch("/api/v1/dropbox/classes", { cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((data) => {
+        limits = data.limits;
+        classes = data.classes;
+        formToken = data.formToken;
+        $("limits").textContent = `Photos, PDFs and documents · up to ${limits.files} files · ${size(limits.fileBytes)} each`;
+        picker.accept = limits.extensions.join(",") + ",image/*";
+        const keep = cls.value;
+        cls.innerHTML = "";
+        const first = document.createElement("option");
+        first.value = ""; first.textContent = classes.length ? "Select a class…" : "No classes available";
+        cls.append(first);
+        for (const c of classes) {
+          const o = document.createElement("option");
+          o.value = c.id; o.textContent = c.instructorName ? `${c.name} — ${c.instructorName}` : c.name;
+          cls.append(o);
+        }
+        if (keep && classes.some((c) => c.id === keep)) cls.value = keep;
+        else if (classes.length === 1) cls.value = classes[0].id;
+        showAssignments();
+        render();
+      });
+  }
+
+  // A class that is in the gradebook offers its assignments to pick from, and a way
+  // out ("Something else") for work that is not on the list. A class without any
+  // keeps the plain text box.
+  const pick = $("assignmentPick"), pickLabel = $("pickLabel"), typed = $("assignment"), typedLabel = $("typedLabel");
+  function showAssignments() {
+    const c = classes.find((x) => x.id === cls.value);
+    const list = c ? c.assignments : [];
+    pick.innerHTML = "";
+    if (!list.length) {
+      pick.style.display = pickLabel.style.display = "none";
+      typed.style.display = typedLabel.style.display = "";
+      return;
+    }
+    const none = document.createElement("option");
+    none.value = ""; none.textContent = "Select an assignment…";
+    pick.append(none);
+    for (const a of list) {
+      const o = document.createElement("option");
+      o.value = a.id;
+      o.textContent = a.dueOn ? `${a.name} (due ${new Date(a.dueOn).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })})` : a.name;
+      pick.append(o);
+    }
+    const other = document.createElement("option");
+    other.value = "other"; other.textContent = "Something else…";
+    pick.append(other);
+    pick.style.display = pickLabel.style.display = "";
+    syncTyped();
+  }
+  function syncTyped() {
+    const show = pick.style.display !== "none" && pick.value === "other";
+    typed.style.display = typedLabel.style.display = show || pick.style.display === "none" ? "" : "none";
+  }
+  pick.addEventListener("change", syncTyped);
+  cls.addEventListener("change", showAssignments);
+
+  loadClasses().catch(() => { cls.innerHTML = '<option value="">Could not load classes</option>'; showError("Could not load the class list. Check your connection and reload the page."); });
+
+  // A phone hands the page a reference to a photo, not the photo itself, and the
+  // browser may fail to stream it mid-upload (camera roll, cloud-backed photos).
+  // Reading each file into memory first turns that into a clear, early message and
+  // makes the upload independent of the original file.
+  async function snapshot(f) {
+    try {
+      return new File([await f.arrayBuffer()], f.name, { type: f.type });
+    } catch (err) {
+      throw new Error(`Could not read "${f.name}". Save it to your device (or take the photo again) and choose it again.`);
+    }
+  }
+
+  function post(body, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/v1/dropbox/submissions");
+      xhr.setRequestHeader("X-Dropbox-Token", formToken);
+      xhr.timeout = 5 * 60 * 1000;
+      xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
+      xhr.onerror = () => reject({ network: true });
+      xhr.ontimeout = () => reject({ network: true, timeout: true });
+      xhr.onload = () => {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText); } catch (e) {}
+        resolve({ status: xhr.status, data });
+      };
+      xhr.send(body);
+    });
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (sending) return;
+    clearError();
+    if (!cls.value) return showError("Choose a class.");
+    if (!student.value.trim()) return showError("Enter your name.");
+    if (!files.length) return showError("Choose at least one file.");
+    if (pick.style.display !== "none" && !pick.value) return showError("Choose an assignment.");
+
+    try { localStorage.setItem("dropboxStudent", student.value.trim()); } catch (e) {}
+
+    sending = true; send.disabled = true; send.textContent = "Preparing…";
+
+    let ready;
+    try {
+      ready = await Promise.all(files.map(snapshot));
+    } catch (err) {
+      return fail(err.message);
+    }
+
+    const body = new FormData();
+    // Text fields first, files after.
+    body.append("classId", cls.value);
+    body.append("studentName", student.value.trim());
+    if (pick.style.display !== "none" && pick.value && pick.value !== "other") {
+      body.append("assignmentId", pick.value);
+    } else {
+      body.append("assignment", typed.value.trim());
+    }
+    body.append("website", $("website").value);
+    body.append("note", $("note").value.trim());
+    ready.forEach((f) => body.append("files", f, f.name));
+    const total = ready.reduce((n, f) => n + f.size, 0);
+
+    send.textContent = "Sending…";
+    bar.style.display = "block"; barFill.style.width = "0";
+
+    // One automatic retry: a phone moving between Wi-Fi and cellular drops the
+    // connection mid-upload, and a second attempt usually goes straight through.
+    let result;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        result = await post(body, (pct) => { barFill.style.width = pct + "%"; });
+        break;
+      } catch (err) {
+        if (attempt === 2) {
+          return fail(`The upload was interrupted (${size(total)}, ${err.timeout ? "timed out" : "connection lost"}). Check your connection and try again.`);
+        }
+        send.textContent = "Retrying…"; barFill.style.width = "0";
+      }
+    }
+    if (result.status === 201) return succeed(result.data);
+    fail(result.data.message || "Something went wrong. Please try again.");
+  });
+
+  function fail(text) {
+    sending = false; send.textContent = "Send homework"; bar.style.display = "none";
+    showError(text); render();
+  }
+
+  function succeed(data) {
+    sending = false; send.textContent = "Send homework"; bar.style.display = "none";
+    const n = data.fileCount;
+    $("doneTitle").textContent = "Homework received";
+    const t = $("doneText");
+    t.className = "";
+    t.textContent = `${n} file${n === 1 ? "" : "s"} sent.` + (data.instructorNotified
+      ? " Your teacher has been emailed."
+      : "");
+    if (!data.instructorNotified) {
+      const warn = document.createElement("span");
+      warn.className = "warn";
+      warn.textContent = " Your files are saved, but we could not email your teacher. Please let them know you handed it in.";
+      t.append(warn);
+    }
+    form.style.display = "none"; $("done").style.display = "block";
+    window.scrollTo(0, 0);
+  }
+
+  $("again").onclick = () => {
+    files = []; $("assignment").value = ""; $("note").value = ""; pick.value = "";
+    $("done").style.display = "none"; form.style.display = "block"; syncTyped(); render();
+    // A fresh form token for the next hand-in.
+    loadClasses().catch(() => {});
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

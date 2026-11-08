@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Saved copies of the school SchoolCues portal, kept locally as design reference.
+reference/
+
+# Local demo database (embedded Postgres) — never committed.
+api/.devdb/
+
+# Working passwords for the live accounts: local only, never committed.
+docs/LOGINS.md
+
+# Local demo run log.
+.demo.log

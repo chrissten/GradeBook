@@ -1,0 +1,918 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// People and access
+// ---------------------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  TEACHER
+  PARENT
+  STUDENT
+}
+
+/// The tenant. Every record below hangs off exactly one school, so a query that
+/// forgets the school filter fails closed rather than leaking across schools.
+model School {
+  id       String @id @default(uuid())
+  name     String
+  timezone String @default("America/Chicago")
+
+  users         User[]
+  students      Student[]
+  terms         Term[]
+  sections      CourseSection[]
+  gradebooks    Gradebook[]
+  gradeCodes    GradeCode[]
+  gradingScales GradingScale[]
+  oauthClients  OAuthClient[]
+  attendance    AttendanceRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id           String  @id @default(uuid())
+  schoolId     String
+  school       School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  /// Who this person is to the app: the thing they sign in with. Lower-case, unique,
+  /// and never changed by a change of contact details.
+  username     String  @unique
+  /// Where we reach them. Separate from the login on purpose, and not unique: two
+  /// parents can share an address, and an address can be replaced or added to
+  /// without anyone losing their way in.
+  email        String
+  firstName    String
+  lastName     String
+  passwordHash String
+  role         Role    @default(TEACHER)
+  isActive     Boolean @default(true)
+
+  /// Set when an admin issues or resets a password. Until the person picks their
+  /// own, an admin knows their credentials, so the API allows nothing but
+  /// changing it.
+  mustChangePassword Boolean @default(false)
+
+  /// A STUDENT login points at the student record it belongs to.
+  studentId String?  @unique
+  student   Student? @relation("StudentLogin", fields: [studentId], references: [id])
+
+  guardianOf         Guardianship[]
+  teaching           SectionTeacher[]
+  gradebooks         Gradebook[]             @relation("GradebookOwner")
+  scoreEvents        ScoreEvent[]
+  attendanceRecorded AttendanceRecord[]
+  excusesRequested   ExcuseRequest[]         @relation("ExcuseRequester")
+  excusesDecided     ExcuseRequest[]         @relation("ExcuseDecider")
+  imports            ImportBatch[]
+  notifications      Notification[]
+  finalGrades        FinalGrade[]
+  preferences        NotificationPreference?
+  refreshTokens      RefreshToken[]
+  oauthCodes         OAuthCode[]
+  oauthSessions      OAuthSession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, role])
+  @@index([email])
+}
+
+/// Another Duc in Altum app that signs people in with their gradebook account
+/// (OpenID Connect). Registering one is the only way an app can ask who someone is.
+model OAuthClient {
+  id       String @id @default(uuid())
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  /// What the app puts in its requests, e.g. "photo-album".
+  clientId String @unique
+  /// Shown to people on the sign-in screen: "Photo Album".
+  name     String
+
+  /// Set for an app with a server of its own that can keep a secret. Null for a
+  /// browser-only or mobile app, which relies on PKCE alone. Stored hashed.
+  secretHash String?
+
+  /// Exact URLs the app may be sent back to. Nothing else is ever redirected to.
+  redirectUris String[]
+  /// Which kinds of account may use the app. Empty means everyone with an account.
+  allowedRoles Role[]
+  /// A school-run app skips the "Continue as…" screen for someone already signed in.
+  trusted      Boolean  @default(false)
+  isActive     Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+
+  codes    OAuthCode[]
+  sessions OAuthSession[]
+
+  @@index([schoolId])
+}
+
+/// A one-time code on its way from the sign-in screen to the app's back end,
+/// where it is swapped for tokens. Lives a minute and works once.
+model OAuthCode {
+  id       String      @id @default(uuid())
+  codeHash String      @unique
+  clientId String
+  client   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  redirectUri   String
+  codeChallenge String
+  nonce         String?
+  scope         String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+/// What an app holds after sign-in: an access token (opaque, so switching someone
+/// off takes effect at once) and optionally a refresh token that rotates. Both are
+/// stored hashed.
+model OAuthSession {
+  id       String      @id @default(uuid())
+  clientId String
+  client   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  accessHash          String    @unique
+  accessExpiresAt     DateTime
+  refreshHash         String?   @unique
+  /// The token this one replaced. Seeing it again means a copy was kept, and the
+  /// whole session is ended.
+  previousRefreshHash String?   @unique
+  refreshExpiresAt    DateTime?
+  scope               String
+  revokedAt           DateTime?
+  createdAt           DateTime  @default(now())
+
+  @@index([userId])
+  @@index([clientId])
+}
+
+/// Refresh tokens are stored hashed so the same auth flow works for the web SPA
+/// and a future mobile app (long-lived session, revocable per device).
+model RefreshToken {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  deviceLabel String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// A child in the school. Separate from User because most students never sign in,
+/// and a student record has to outlive any login attached to it.
+model Student {
+  id            String    @id @default(uuid())
+  schoolId      String
+  school        School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentNumber String?
+  firstName     String
+  lastName      String
+  preferredName String?
+  gradeLevel    String?
+  birthDate     DateTime?
+  isActive      Boolean   @default(true)
+
+  login          User?           @relation("StudentLogin")
+  guardians      Guardianship[]
+  enrollments    Enrollment[]
+  scores         Score[]
+  excuseRequests ExcuseRequest[]
+  finalGrades    FinalGrade[]
+
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  attendanceRecords AttendanceRecord[]
+
+  @@unique([schoolId, studentNumber])
+  @@index([schoolId, lastName, firstName])
+}
+
+/// Who may see a student's grades from the family side.
+model Guardianship {
+  id           String  @id @default(uuid())
+  guardianId   String
+  guardian     User    @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  relationship String?
+
+  /// A guardian can be on the contact list without having grade access.
+  canViewGrades Boolean @default(true)
+  isPrimary     Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@unique([guardianId, studentId])
+  @@index([studentId])
+}
+
+// ---------------------------------------------------------------------------
+// Calendar and classes
+// ---------------------------------------------------------------------------
+
+/// A grading period: "2026-27 Quarter 1". Grades live inside one.
+model Term {
+  id        String   @id @default(uuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+
+  gradebooks Gradebook[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, name])
+  @@index([schoolId, startDate])
+}
+
+/// One class a teacher meets — "Math 7, Period 3". Called a *class* everywhere in
+/// the UI; the model avoids that word because it is reserved in JavaScript.
+model CourseSection {
+  id         String  @id @default(uuid())
+  schoolId   String
+  school     School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name       String
+  subject    String?
+  period     String?
+  room       String?
+  gradeLevel String?
+  isActive   Boolean @default(true)
+
+  /// Offered in the public homework dropbox. Off until an administrator turns it
+  /// on, so the dropbox only ever lists the classes that really take work that way.
+  acceptsHomework Boolean @default(false)
+
+  /// Families of this class's students get the weekly progress report. Off until
+  /// someone turns it on, so only the classes that want it send it.
+  weeklyProgressReport Boolean @default(false)
+
+  teachers    SectionTeacher[]
+  enrollments Enrollment[]
+  gradebooks  Gradebook[]
+  homework    DropboxSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, isActive])
+}
+
+model SectionTeacher {
+  id        String        @id @default(uuid())
+  sectionId String
+  section   CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  teacherId String
+  teacher   User          @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  /// The lead teacher owns the gradebook; co-teachers can grade it too.
+  isPrimary Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@unique([sectionId, teacherId])
+  @@index([teacherId])
+}
+
+model Enrollment {
+  id         String        @id @default(uuid())
+  sectionId  String
+  section    CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrolledOn DateTime      @default(now())
+
+  /// Set instead of deleting: a dropped student's past scores still have to add up.
+  droppedOn DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([sectionId, studentId])
+  @@index([studentId])
+}
+
+// ---------------------------------------------------------------------------
+// Grading setup
+// ---------------------------------------------------------------------------
+
+/// Percent-to-letter bands, shared by the gradebooks that point at them.
+model GradingScale {
+  id        String  @id @default(uuid())
+  schoolId  String
+  school    School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name      String
+  isDefault Boolean @default(false)
+
+  bands      GradeBand[]
+  gradebooks Gradebook[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, name])
+}
+
+model GradeBand {
+  id         String       @id @default(uuid())
+  scaleId    String
+  scale      GradingScale @relation(fields: [scaleId], references: [id], onDelete: Cascade)
+  letter     String
+  minPercent Decimal      @db.Decimal(5, 2)
+  gpaPoints  Decimal?     @db.Decimal(4, 2)
+
+  @@unique([scaleId, letter])
+  @@index([scaleId, minPercent])
+}
+
+/// What a mark means when there is no number: absent, missing, excused, pending.
+/// Schools invent their own, so the set is data rather than an enum.
+enum CodeTreatment {
+  /// Counts as zero out of the points possible — the student was there and did
+  /// not turn it in.
+  ZERO
+  /// Left out of the average entirely — excused, or absent and not yet made up.
+  EXCLUDED
+  /// Left out of the average *and* tracked as unfinished business: this is what
+  /// drives the pending queue and the digests.
+  PENDING
+}
+
+model GradeCode {
+  id       String @id @default(uuid())
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  /// The short mark typed into the grid: "A", "M", "P", "Ex".
+  code      String
+  label     String
+  treatment CodeTreatment
+
+  /// Hex colour for the chip in the grid.
+  color String @default("#64748b")
+
+  /// When a score carries both points and this code, knock this percent off.
+  /// Used by codes like "Late"; null leaves the points alone.
+  penaltyPercent Decimal? @db.Decimal(5, 2)
+
+  /// A teacher cannot apply this code directly: choosing it files a request, and
+  /// an administrator approves it (EX, "excused with admin approval"). An
+  /// administrator applies it straight away.
+  requiresApproval Boolean @default(false)
+
+  /// Seeded codes (absent, missing, excused, pending) cannot be deleted, only
+  /// relabelled — reports and past scores refer to them.
+  isSystem Boolean @default(false)
+  isActive Boolean @default(true)
+  position Int     @default(0)
+
+  scores         Score[]
+  excuseRequests ExcuseRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, code])
+  @@index([schoolId, isActive])
+}
+
+// ---------------------------------------------------------------------------
+// Gradebooks, categories, assignments
+// ---------------------------------------------------------------------------
+
+enum GradingMode {
+  /// Category weights decide the final grade (Homework 20%, Tests 50%, ...).
+  WEIGHTED_CATEGORIES
+  /// Every point counts the same: points earned over points possible.
+  TOTAL_POINTS
+}
+
+model Gradebook {
+  id       String @id @default(uuid())
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  /// A template has no class and no term: it is a reusable shape to preload from.
+  sectionId String?
+  section   CourseSection? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  termId    String?
+  term      Term?          @relation(fields: [termId], references: [id])
+
+  name        String
+  gradingMode GradingMode   @default(WEIGHTED_CATEGORIES)
+  scaleId     String?
+  scale       GradingScale? @relation(fields: [scaleId], references: [id])
+
+  /// Templates are gradebooks with categories and assignments but no students, so
+  /// "preload from a template" and "copy from last year's class" are one code path.
+  isTemplate Boolean @default(false)
+
+  /// A template an admin publishes is offered to every teacher in the school.
+  isShared Boolean @default(false)
+
+  /// Who made it. A template is its author's private working copy until an
+  /// administrator shares it with the staff room, so a teacher's half-built
+  /// template does not show up in every colleague's picker.
+  ownerId String?
+  owner   User?   @relation("GradebookOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  /// Until this is on, families see nothing from this gradebook.
+  publishGrades Boolean @default(false)
+
+  /// Where this gradebook's contents were copied in from, kept for provenance.
+  copiedFromId String?
+  copiedFrom   Gradebook?  @relation("GradebookCopy", fields: [copiedFromId], references: [id])
+  copies       Gradebook[] @relation("GradebookCopy")
+
+  categories  Category[]
+  assignments Assignment[]
+  imports     ImportBatch[]
+  finalGrades FinalGrade[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, isTemplate])
+  @@index([sectionId, termId])
+  @@index([ownerId])
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  gradebookId String
+  gradebook   Gradebook @relation(fields: [gradebookId], references: [id], onDelete: Cascade)
+  name        String
+
+  /// Percent of the final grade. Ignored in TOTAL_POINTS mode.
+  weight Decimal @db.Decimal(5, 2)
+
+  /// Drop this many lowest scores in the category before averaging.
+  dropLowest Int    @default(0)
+  color      String @default("#64748b")
+  position   Int    @default(0)
+
+  assignments Assignment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([gradebookId, name])
+}
+
+enum AssignmentStatus {
+  /// Visible to the teacher only.
+  DRAFT
+  /// Counts in the grade and, if the gradebook publishes, is visible to families.
+  PUBLISHED
+  /// Kept for the record but out of every calculation.
+  ARCHIVED
+}
+
+model Assignment {
+  id          String    @id @default(uuid())
+  gradebookId String
+  gradebook   Gradebook @relation(fields: [gradebookId], references: [id], onDelete: Cascade)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  name           String
+  description    String?
+  pointsPossible Decimal @db.Decimal(8, 2)
+
+  /// Relative weight *within* its category. Two assignments at 1.0 and 3.0 in the
+  /// same category count 1:3 regardless of their points.
+  weight Decimal @default(1) @db.Decimal(5, 2)
+
+  assignedOn DateTime?
+  dueOn      DateTime?
+  status     AssignmentStatus @default(PUBLISHED)
+
+  /// Adds points without adding to the denominator.
+  isExtraCredit Boolean @default(false)
+  position      Int     @default(0)
+
+  /// Set when the work has been handed in but not marked yet — the pile on the
+  /// teacher's desk. It keeps the assignment in the pending queue and tells
+  /// families their work arrived, rather than leaving them looking at a blank
+  /// cell and wondering. Cleared by hand, or the moment every student in the
+  /// class has a mark on it.
+  pendingSince DateTime?
+
+  /// The assignment this one was copied from, when it came from a template or
+  /// another gradebook.
+  copiedFromId String?
+  copiedFrom   Assignment?  @relation("AssignmentCopy", fields: [copiedFromId], references: [id])
+  copies       Assignment[] @relation("AssignmentCopy")
+
+  excuseRequests ExcuseRequest[]
+  scores         Score[]
+  homework       DropboxSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([gradebookId, dueOn])
+  @@index([categoryId])
+  @@index([pendingSince])
+}
+
+// ---------------------------------------------------------------------------
+// Scores
+// ---------------------------------------------------------------------------
+
+/// One student's mark on one assignment. A score may carry points, a code, or
+/// both (8/10 *and* Late). With no points, the treatment of the code decides what
+/// the mark does to the average; with no code and no points the cell is simply
+/// empty and counts for nothing until the teacher says otherwise.
+model Score {
+  id           String     @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  points  Decimal?   @db.Decimal(8, 2)
+  codeId  String?
+  code    GradeCode? @relation(fields: [codeId], references: [id])
+  comment String?
+
+  /// Denormalised from the code so the pending queue is one indexed read rather
+  /// than a join across every score in the school.
+  isPending    Boolean   @default(false)
+  pendingSince DateTime?
+
+  /// Set when a pending mark is replaced by a real one; keeps "how long did this
+  /// sit" answerable after the fact.
+  resolvedAt DateTime?
+
+  events ScoreEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@index([isPending, pendingSince])
+}
+
+/// The teacher's last word on a term: the grade that actually goes out, and what
+/// they want to say about it.
+///
+/// The calculated percentage stays untouched underneath — an override records
+/// that a human disagreed with the arithmetic, along with why, rather than
+/// quietly editing the marks until the average comes out right.
+model FinalGrade {
+  id          String    @id @default(uuid())
+  gradebookId String
+  gradebook   Gradebook @relation(fields: [gradebookId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  /// Set only when the teacher is replacing the calculated result.
+  overridePercent Decimal? @db.Decimal(6, 2)
+  overrideLetter  String?
+  /// Why the calculated grade was not the right answer.
+  overrideReason  String?
+
+  /// The remark that goes home with the grade.
+  remark String?
+
+  /// Until this is on, the family sees neither the remark nor the override, even
+  /// on a published gradebook — a half-written comment is not a comment.
+  isReleased Boolean @default(false)
+
+  updatedById String?
+  updatedBy   User?   @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([gradebookId, studentId])
+  @@index([studentId])
+}
+
+enum ScoreSource {
+  MANUAL
+  IMPORT
+  COPY
+  API
+}
+
+/// Every change to a mark, kept forever. A grade that changed after a report card
+/// went home is a question someone will eventually ask.
+model ScoreEvent {
+  id      String      @id @default(uuid())
+  scoreId String
+  score   Score       @relation(fields: [scoreId], references: [id], onDelete: Cascade)
+  actorId String?
+  actor   User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  source  ScoreSource @default(MANUAL)
+
+  fromPoints Decimal? @db.Decimal(8, 2)
+  toPoints   Decimal? @db.Decimal(8, 2)
+  fromCode   String?
+  toCode     String?
+  comment    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([scoreId, createdAt])
+}
+
+enum ExcuseStatus {
+  PENDING
+  APPROVED
+  DENIED
+  /// Withdrawn by the teacher, or superseded because the mark was changed to
+  /// something else while the request waited.
+  CANCELLED
+}
+
+/// "Excused" is the one mark a teacher cannot give alone. Choosing a code that
+/// `requiresApproval` files one of these instead, and leaves the mark as it was
+/// until an administrator decides.
+model ExcuseRequest {
+  id           String     @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  codeId       String
+  code         GradeCode  @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  requestedById String
+  requestedBy   User    @relation("ExcuseRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  /// Why: the extenuating circumstances the administrator is being asked to accept.
+  reason        String?
+
+  status       ExcuseStatus @default(PENDING)
+  decidedById  String?
+  decidedBy    User?        @relation("ExcuseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  decisionNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([assignmentId, studentId, status])
+  @@index([requestedById, status])
+}
+
+// ---------------------------------------------------------------------------
+// Attendance
+// ---------------------------------------------------------------------------
+
+/// The school's five attendance codes, written P, T, A, MDA and MDD. Fixed rather
+/// than editable like grade codes: they say where a child was, and other parts of
+/// the app (missing work present vs absent) will lean on that meaning.
+enum AttendanceStatus {
+  /// P
+  PRESENT
+  /// T
+  TARDY
+  /// A
+  ABSENT
+  /// MDA: arrived at midday, so absent for the morning.
+  MIDDAY_ARRIVAL
+  /// MDD: left at midday, so absent for the afternoon.
+  MIDDAY_DEPARTURE
+}
+
+/// One row per student per school day. Whole-day, not per class: a midday arrival
+/// or departure is a fact about the child's day, not about one lesson.
+model AttendanceRecord {
+  id        String  @id @default(uuid())
+  schoolId  String
+  school    School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  /// A calendar day, with no time of day.
+  date   DateTime         @db.Date
+  status AttendanceStatus
+  note   String?
+
+  /// Who last set it; kept if that person's account is removed.
+  recordedById String?
+  recordedBy   User?   @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, date])
+  @@index([schoolId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Spreadsheet import
+// ---------------------------------------------------------------------------
+
+enum ImportStatus {
+  /// Parsed and checked, waiting for the teacher to confirm.
+  PREVIEW
+  COMMITTED
+  CANCELLED
+  FAILED
+}
+
+enum ImportRowStatus {
+  OK
+  WARNING
+  ERROR
+}
+
+/// An upload is parsed, shown back to the teacher row by row, and only written
+/// once they confirm — a spreadsheet silently overwriting a term of grades is the
+/// failure mode worth designing against.
+model ImportBatch {
+  id          String       @id @default(uuid())
+  gradebookId String
+  gradebook   Gradebook    @relation(fields: [gradebookId], references: [id], onDelete: Cascade)
+  uploaderId  String
+  uploader    User         @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  fileName    String
+  status      ImportStatus @default(PREVIEW)
+
+  /// How spreadsheet columns were matched to students and assignments.
+  mapping     Json?
+  rowCount    Int       @default(0)
+  errorCount  Int       @default(0)
+  committedAt DateTime?
+
+  rows ImportRow[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([gradebookId, status])
+}
+
+model ImportRow {
+  id        String      @id @default(uuid())
+  batchId   String
+  batch     ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  rowNumber Int
+
+  /// The row exactly as it was read, so a bad import can be explained later.
+  raw          Json
+  studentId    String?
+  assignmentId String?
+  points       Decimal?        @db.Decimal(8, 2)
+  codeId       String?
+  status       ImportRowStatus @default(OK)
+  message      String?
+
+  @@index([batchId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+enum NotificationType {
+  PENDING_SCORES
+  UNGRADED_ASSIGNMENT
+  MISSING_WORK
+  GRADE_POSTED
+  EXCUSE_REQUESTED
+  EXCUSE_DECIDED
+  /// A parent told that a mark (MWP, MWA, MUR, INC, REDO) was entered.
+  MARK_ALERT
+  /// A teacher's Monday/Wednesday list of outstanding special marks.
+  SPECIAL_MARKS_DIGEST
+  /// A parent's weekly summary of their child's classes.
+  WEEKLY_PROGRESS
+}
+
+enum DigestFrequency {
+  OFF
+  DAILY
+  WEEKLY
+}
+
+model Notification {
+  id     String           @id @default(uuid())
+  userId String
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   NotificationType
+  title  String
+  body   String
+
+  /// Deep link into the app: "/gradebooks/{id}/grid?filter=pending".
+  link    String?
+  payload Json?
+
+  /// One row per user per thing per day, so a nightly sweep cannot pile up
+  /// duplicates of the same nag.
+  dedupeKey String
+  readAt    DateTime?
+  emailedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
+
+model NotificationPreference {
+  userId        String          @id
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pendingDigest DigestFrequency @default(DAILY)
+  emailEnabled  Boolean         @default(true)
+
+  /// Local hour (0-23) the digest goes out, in the timezone of the school.
+  digestHour Int @default(16)
+
+  /// Only nag about marks that have been pending at least this long.
+  pendingAfterDays Int @default(3)
+
+  /// Parents: tell me when my child gets MWP, MWA, MUR, INC or REDO.
+  markAlerts     Boolean @default(true)
+  /// Parents: send me the weekly progress report.
+  weeklyReport   Boolean @default(true)
+  /// Teachers: the Monday and Wednesday list of outstanding special marks.
+  followUpDigest Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Homework dropbox — a public page, so these tables hang off no school or login
+// ---------------------------------------------------------------------------
+
+/// A class a student can hand work in to. Deliberately separate from
+/// CourseSection: the dropbox page is public and unauthenticated, so it can only
+/// ever see this short list of names, never the gradebook.
+model DropboxClass {
+  id              String  @id @default(uuid())
+  name            String  @unique
+  instructorName  String
+  instructorEmail String
+  isActive        Boolean @default(true)
+
+  submissions DropboxSubmission[]
+
+  createdAt DateTime @default(now())
+}
+
+/// One visit to the page: who handed in what, to which class. The files
+/// themselves live in S3; `files` records their keys so the work is findable even
+/// if the email to the instructor never arrived.
+model DropboxSubmission {
+  id String @id @default(uuid())
+
+  /// Exactly one of these names the class: a gradebook class (the normal case) or
+  /// a standalone dropbox class from before the two were joined.
+  classId String?
+  class   DropboxClass? @relation(fields: [classId], references: [id])
+
+  sectionId String?
+  section   CourseSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  /// The gradebook assignment the student picked, when they picked one. `assignment`
+  /// below keeps its name as it was that day, and holds free text otherwise.
+  assignmentId        String?
+  gradebookAssignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  studentName String
+  assignment  String?
+  note        String?
+  files       Json
+
+  /// Set when a teacher ticks it off as dealt with; it then leaves the default
+  /// Homework view but is never deleted.
+  completedAt DateTime?
+
+  /// Null until SES accepted the instructor's email.
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([classId, createdAt])
+  @@index([sectionId, createdAt])
+  @@index([assignmentId])
+}

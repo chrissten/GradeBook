@@ -1,0 +1,4 @@
+# Keep line endings as LF everywhere. Prisma checksums each migration file, so a
+# Windows checkout turning them into CRLF would make already-applied migrations
+# look edited.
+* text=auto eol=lf

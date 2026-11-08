@@ -1,0 +1,652 @@
+import { useState } from "react";
+import { api } from "../api/client";
+import type { GradeCode, Notification, NotificationPreferences, Term } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { accessFor } from "../auth/roles";
+import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+
+const TREATMENTS: { value: GradeCode["treatment"]; label: string; note: string }[] = [
+  { value: "ZERO", label: "Counts as zero", note: "They were there and it never arrived." },
+  { value: "EXCLUDED", label: "Left out of the average", note: "Excused, or absent and not yet made up." },
+  {
+    value: "PENDING",
+    label: "Left out, and chased",
+    note: "Out of the average and into the pending queue and the digests.",
+  },
+];
+
+export function Settings() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const isAdmin = user?.role === "ADMIN";
+  const isStaff = isAdmin || user?.role === "TEACHER";
+  const { hasChildren } = accessFor(user);
+  const [adding, setAdding] = useState(false);
+  const [addingTerm, setAddingTerm] = useState(false);
+
+  const { data, loading, error, reload } = useAsync(async () => {
+    const [prefs, codes, notifications, terms] = await Promise.all([
+      api<NotificationPreferences>("/notification-preferences"),
+      api<{ codes: GradeCode[] }>("/codes?includeInactive=true"),
+      api<{ notifications: Notification[]; unread: number }>("/notifications"),
+      api<{ terms: Term[] }>("/terms"),
+    ]);
+    return { prefs, codes: codes.codes, notifications, terms: terms.terms };
+  }, []);
+
+  if (loading) return <Spinner />;
+  if (error) return <div className="notice error">{error}</div>;
+  if (!data) return null;
+
+  async function savePrefs(patch: Partial<NotificationPreferences>) {
+    try {
+      await api("/notification-preferences", { method: "PATCH", body: patch });
+      toast.show("Saved.");
+      reload();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  async function updateTerm(id: string, patch: Record<string, unknown>) {
+    try {
+      await api(`/terms/${id}`, { method: "PATCH", body: patch });
+      reload();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  async function updateCode(id: string, patch: Partial<GradeCode>) {
+    try {
+      await api(`/codes/${id}`, { method: "PATCH", body: patch });
+      reload();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="pagehead">
+        <div>
+          <div className="crumb">
+            {user?.username}
+            {user?.email ? ` · ${user.email}` : ""}
+          </div>
+          <h1>Settings</h1>
+        </div>
+      </div>
+
+      {isStaff && (
+        <div className="card">
+          <h2>Pending notifications</h2>
+          <p className="small muted">
+            A mark left pending stays out of the average, so it can sit unnoticed. This is how
+            loudly you would like to be reminded.
+          </p>
+          <div className="fields">
+            <Field label="Digest">
+              <select
+                value={data.prefs.pendingDigest}
+                onChange={(e) => savePrefs({ pendingDigest: e.target.value as "OFF" })}
+              >
+                <option value="DAILY">Every day</option>
+                <option value="WEEKLY">Mondays</option>
+                <option value="OFF">Never</option>
+              </select>
+            </Field>
+            <Field label="At (school time)">
+              <select
+                value={data.prefs.digestHour}
+                onChange={(e) => savePrefs({ digestHour: Number(e.target.value) })}
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>
+                    {hour.toString().padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Only after" hint="How long a mark may sit before it is worth a nudge.">
+              <select
+                value={data.prefs.pendingAfterDays}
+                onChange={(e) => savePrefs({ pendingAfterDays: Number(e.target.value) })}
+              >
+                <option value={0}>Straight away</option>
+                <option value={1}>1 day</option>
+                <option value={3}>3 days</option>
+                <option value={7}>A week</option>
+              </select>
+            </Field>
+          </div>
+          <label className="row small" style={{ gap: 8, marginBottom: 12 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={data.prefs.emailEnabled}
+              onChange={(e) => savePrefs({ emailEnabled: e.target.checked })}
+            />
+            Email it to me as well as showing it in the app
+          </label>
+          <button
+            className="secondary"
+            onClick={async () => {
+              try {
+                const result = await api<{ emailsSent: number; notificationsCreated: number }>(
+                  "/notifications/send-pending-digest",
+                  { method: "POST" },
+                );
+                toast.show(
+                  result.emailsSent > 0
+                    ? "Sent — check your inbox."
+                    : "Nothing pending right now, so nothing to send.",
+                );
+                reload();
+              } catch (caught) {
+                toast.show(errorMessage(caught), "bad");
+              }
+            }}
+          >
+            Send me one now
+          </button>
+
+          <h3 style={{ marginTop: 20 }}>Outstanding marks</h3>
+          <p className="small muted">
+            Monday and Wednesday at noon, a list of every MWP, MWA, MUR, INC and REDO in your
+            classes, so you can follow up on Tuesday and Thursday and collect the missing work.
+          </p>
+          <label className="row small" style={{ gap: 8, marginBottom: 12 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={data.prefs.followUpDigest}
+              onChange={(e) => savePrefs({ followUpDigest: e.target.checked })}
+            />
+            Send me the Monday and Wednesday list
+          </label>
+          <button
+            className="secondary"
+            onClick={async () => {
+              try {
+                const result = await api<{ recipients: number }>(
+                  "/notifications/send-follow-up-digest",
+                  { method: "POST" },
+                );
+                toast.show(
+                  result.recipients > 0
+                    ? "Sent — it is in your notifications."
+                    : "Nothing outstanding in your classes right now.",
+                );
+                reload();
+              } catch (caught) {
+                toast.show(errorMessage(caught), "bad");
+              }
+            }}
+          >
+            Send me this list now
+          </button>
+        </div>
+      )}
+
+      {hasChildren && (
+        <div className="card">
+          <h2>About your children</h2>
+          <p className="small muted">What the school tells you about your child&rsquo;s work.</p>
+          <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={data.prefs.markAlerts}
+              onChange={(e) => savePrefs({ markAlerts: e.target.checked })}
+            />
+            Tell me when a mark is entered as missing work, a make-up, incomplete, or a redo
+          </label>
+          <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={data.prefs.weeklyReport}
+              onChange={(e) => savePrefs({ weeklyReport: e.target.checked })}
+            />
+            Send me the weekly progress report
+          </label>
+          <label className="row small" style={{ gap: 8 }}>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={data.prefs.emailEnabled}
+              onChange={(e) => savePrefs({ emailEnabled: e.target.checked })}
+            />
+            Email these to me as well as showing them in the app
+          </label>
+        </div>
+      )}
+
+      {isStaff && (
+        <div className="card">
+          <div className="row spread" style={{ marginBottom: 8 }}>
+            <h2 style={{ margin: 0 }}>Terms</h2>
+            {isAdmin && <button onClick={() => setAddingTerm(true)}>Add a term</button>}
+          </div>
+          <p className="small muted">
+            A grading period — &ldquo;Quarter 1&rdquo; — and grades live inside one. Exactly one
+            term is current: it is the one every new gradebook opens on.
+            {!isAdmin && " An administrator maintains this list."}
+          </p>
+
+          {data.terms.length === 0 ? (
+            <div className="small muted">
+              None yet. A gradebook can be made without one, but nothing will say which part of the
+              year it covers.
+            </div>
+          ) : (
+            <table className="list">
+              <thead>
+                <tr>
+                  <th>Term</th>
+                  <th>Starts</th>
+                  <th>Ends</th>
+                  <th>Current</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.terms.map((term) => (
+                  <tr key={term.id}>
+                    <td>
+                      {isAdmin ? (
+                        <input
+                          defaultValue={term.name}
+                          onBlur={(e) =>
+                            e.target.value !== term.name &&
+                            updateTerm(term.id, { name: e.target.value })
+                          }
+                        />
+                      ) : (
+                        <b>{term.name}</b>
+                      )}
+                    </td>
+                    <td>
+                      {isAdmin ? (
+                        <input
+                          type="date"
+                          value={term.startDate.slice(0, 10)}
+                          onChange={(e) =>
+                            e.target.value && updateTerm(term.id, { startDate: e.target.value })
+                          }
+                        />
+                      ) : (
+                        <span className="muted">{term.startDate.slice(0, 10)}</span>
+                      )}
+                    </td>
+                    <td>
+                      {isAdmin ? (
+                        <input
+                          type="date"
+                          value={term.endDate.slice(0, 10)}
+                          onChange={(e) =>
+                            e.target.value && updateTerm(term.id, { endDate: e.target.value })
+                          }
+                        />
+                      ) : (
+                        <span className="muted">{term.endDate.slice(0, 10)}</span>
+                      )}
+                    </td>
+                    <td>
+                      {isAdmin ? (
+                        <label className="row small" style={{ gap: 6 }}>
+                          <input
+                            type="radio"
+                            name="current-term"
+                            style={{ width: "auto" }}
+                            checked={term.isCurrent}
+                            onChange={() => updateTerm(term.id, { isCurrent: true })}
+                          />
+                          {term.isCurrent ? "Current" : "Make current"}
+                        </label>
+                      ) : term.isCurrent ? (
+                        <span className="chip">Current</span>
+                      ) : (
+                        <span className="muted small">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      <div className="card">
+        <div className="row spread" style={{ marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Grade codes</h2>
+          {isAdmin && <button onClick={() => setAdding(true)}>Add a code</button>}
+        </div>
+        <p className="small muted">
+          What a mark means when there is no number. <b>ABS</b> (absent, no make-up) and <b>MWP</b> (missing work, present) are
+          deliberately different: absent leaves the average alone, missing counts as a zero.
+          {isAdmin
+            ? " A built-in code can be relabelled or given a different treatment, but never deleted — every mark ever recorded refers to it."
+            : " An administrator maintains this list."}
+        </p>
+
+        <table className="list">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Label</th>
+              <th>What it does</th>
+              <th className="num">Penalty</th>
+              <th>Admin approves</th>
+              <th>Active</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.codes.map((code) => (
+              <tr key={code.id}>
+                <td>
+                  <span className="chip" style={{ background: `${code.color}22`, color: code.color }}>
+                    {code.code}
+                  </span>
+                </td>
+                <td>
+                  {isAdmin ? (
+                    <input
+                      defaultValue={code.label}
+                      onBlur={(e) =>
+                        e.target.value !== code.label && updateCode(code.id, { label: e.target.value })
+                      }
+                    />
+                  ) : (
+                    code.label
+                  )}
+                </td>
+                <td style={{ minWidth: 240 }}>
+                  {isAdmin ? (
+                    <select
+                      value={code.treatment}
+                      onChange={(e) =>
+                        updateCode(code.id, { treatment: e.target.value as GradeCode["treatment"] })
+                      }
+                    >
+                      {TREATMENTS.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    TREATMENTS.find((t) => t.value === code.treatment)?.label
+                  )}
+                  <div className="small muted">
+                    {TREATMENTS.find((t) => t.value === code.treatment)?.note}
+                  </div>
+                </td>
+                <td className="num">{code.penaltyPercent ? `${code.penaltyPercent}%` : "—"}</td>
+                <td>
+                  {isAdmin ? (
+                    <input
+                      type="checkbox"
+                      style={{ width: "auto" }}
+                      checked={code.requiresApproval}
+                      title="A teacher choosing this code files a request; an administrator approves it."
+                      onChange={(e) => updateCode(code.id, { requiresApproval: e.target.checked })}
+                    />
+                  ) : code.requiresApproval ? (
+                    "Yes"
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td>
+                  {isAdmin ? (
+                    <input
+                      type="checkbox"
+                      style={{ width: "auto" }}
+                      checked={code.isActive}
+                      onChange={(e) => updateCode(code.id, { isActive: e.target.checked })}
+                    />
+                  ) : code.isActive ? (
+                    "Yes"
+                  ) : (
+                    "No"
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="card">
+        <h2>Recent notifications</h2>
+        {data.notifications.notifications.length === 0 ? (
+          <div className="small muted">Nothing yet.</div>
+        ) : (
+          <table className="list">
+            <tbody>
+              {data.notifications.notifications.map((notification) => (
+                <tr key={notification.id}>
+                  <td>
+                    <b>{notification.title}</b>
+                    <div className="small muted">{notification.body}</div>
+                  </td>
+                  <td className="muted small num">
+                    {new Date(notification.createdAt).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {addingTerm && (
+        <AddTermDialog
+          isFirst={data.terms.length === 0}
+          onClose={() => setAddingTerm(false)}
+          onDone={() => {
+            setAddingTerm(false);
+            reload();
+          }}
+        />
+      )}
+
+      {adding && (
+        <AddCodeDialog
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/// The school year, in the pieces a report card is written for.
+function AddTermDialog({
+  isFirst,
+  onClose,
+  onDone,
+}: {
+  isFirst: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  // The first term a school makes is the one it is in.
+  const [isCurrent, setIsCurrent] = useState(isFirst);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/terms", { method: "POST", body: { name, startDate, endDate, isCurrent } });
+      toast.show("Term added.");
+      onDone();
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="Add a term"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" form="term-form" disabled={busy}>
+            {busy ? "Adding…" : "Add"}
+          </button>
+        </>
+      }
+    >
+      <form id="term-form" onSubmit={submit}>
+        {error && (
+          <div className="notice error" style={{ marginBottom: 12 }}>
+            {error}
+          </div>
+        )}
+        <Field label="Name" hint="What the school calls it: Quarter 1, Michaelmas.">
+          <input value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <div className="fields">
+          <Field label="Starts">
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Ends">
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              required
+            />
+          </Field>
+        </div>
+        <label className="row small" style={{ gap: 8 }}>
+          <input
+            type="checkbox"
+            style={{ width: "auto" }}
+            checked={isCurrent}
+            onChange={(e) => setIsCurrent(e.target.checked)}
+          />
+          This is the term the school is in now
+        </label>
+      </form>
+    </Dialog>
+  );
+}
+
+function AddCodeDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [code, setCode] = useState("");
+  const [label, setLabel] = useState("");
+  const [treatment, setTreatment] = useState<GradeCode["treatment"]>("EXCLUDED");
+  const [color, setColor] = useState("#4a6b6d");
+  const [penaltyPercent, setPenalty] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/codes", {
+        method: "POST",
+        body: {
+          code,
+          label,
+          treatment,
+          color,
+          penaltyPercent: penaltyPercent === "" ? null : Number(penaltyPercent),
+        },
+      });
+      toast.show("Code added.");
+      onDone();
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="Add a grade code"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" form="code-form" disabled={busy}>
+            {busy ? "Adding…" : "Add"}
+          </button>
+        </>
+      }
+    >
+      <form id="code-form" onSubmit={submit}>
+        {error && (
+          <div className="notice error" style={{ marginBottom: 12 }}>
+            {error}
+          </div>
+        )}
+        <div className="fields">
+          <Field label="Code" hint="What gets typed in the grid.">
+            <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={4} required />
+          </Field>
+          <Field label="Label">
+            <input value={label} onChange={(e) => setLabel(e.target.value)} required />
+          </Field>
+        </div>
+        <Field label="What it does to the average">
+          <select
+            value={treatment}
+            onChange={(e) => setTreatment(e.target.value as GradeCode["treatment"])}
+          >
+            {TREATMENTS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label} — {t.note}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="fields">
+          <Field label="Colour">
+            <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
+          </Field>
+          <Field
+            label="Penalty %"
+            hint="Applied when the mark has points too — a late hand-in at 10%."
+          >
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={penaltyPercent}
+              onChange={(e) => setPenalty(e.target.value)}
+            />
+          </Field>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

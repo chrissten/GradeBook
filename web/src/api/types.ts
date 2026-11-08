@@ -1,0 +1,438 @@
+export type Role = "ADMIN" | "TEACHER" | "PARENT" | "STUDENT";
+export type CodeTreatment = "ZERO" | "EXCLUDED" | "PENDING";
+export type AssignmentStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export interface User {
+  id: string;
+  /// The login ID: what they sign in with, and it does not change when an email does.
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  name: string;
+  role: Role;
+  schoolId: string;
+  studentId: string | null;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  createdAt: string;
+  schoolName?: string;
+  /// Children this account is a guardian of. A teacher can be a parent too.
+  childCount?: number;
+}
+
+export interface Session {
+  accessToken: string;
+  refreshToken: string;
+  user: User;
+}
+
+export interface Student {
+  id: string;
+  studentNumber: string | null;
+  firstName: string;
+  lastName: string;
+  preferredName: string | null;
+  displayName: string;
+  gradeLevel: string | null;
+  isActive: boolean;
+}
+
+export interface SchoolClass {
+  id: string;
+  name: string;
+  subject: string | null;
+  period: string | null;
+  room: string | null;
+  gradeLevel: string | null;
+  isActive: boolean;
+  acceptsHomework: boolean;
+  weeklyProgressReport: boolean;
+  studentCount: number | null;
+  teacherIds: string[] | null;
+}
+
+export interface Term {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+}
+
+export interface GradeCode {
+  id: string;
+  code: string;
+  label: string;
+  treatment: CodeTreatment;
+  color: string;
+  penaltyPercent: number | null;
+  /// Only an administrator can apply it; a teacher choosing it files a request.
+  requiresApproval: boolean;
+  isSystem: boolean;
+  isActive: boolean;
+  position: number;
+}
+
+export interface Category {
+  id: string;
+  gradebookId: string;
+  name: string;
+  weight: number;
+  dropLowest: number;
+  color: string;
+  position: number;
+  assignmentCount: number | null;
+}
+
+export interface Assignment {
+  id: string;
+  gradebookId: string;
+  categoryId: string | null;
+  name: string;
+  description: string | null;
+  pointsPossible: number;
+  weight: number;
+  assignedOn: string | null;
+  dueOn: string | null;
+  status: AssignmentStatus;
+  isExtraCredit: boolean;
+  /// Handed in and waiting to be marked.
+  isPending: boolean;
+  pendingSince: string | null;
+  position: number;
+  copiedFromId: string | null;
+  scoreCount: number | null;
+  /// Dropbox homework for this assignment not yet ticked off as completed.
+  homeworkCount: number | null;
+}
+
+export interface Gradebook {
+  id: string;
+  schoolId: string;
+  sectionId: string | null;
+  sectionName: string | null;
+  termId: string | null;
+  termName: string | null;
+  name: string;
+  gradingMode: "WEIGHTED_CATEGORIES" | "TOTAL_POINTS";
+  scaleId: string | null;
+  isTemplate: boolean;
+  isShared: boolean;
+  /// Who made it. A template is its author's until an admin shares it.
+  ownerId: string | null;
+  publishGrades: boolean;
+  copiedFromId: string | null;
+  assignmentCount: number | null;
+  categoryCount: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Score {
+  id: string;
+  assignmentId: string;
+  studentId: string;
+  points: number | null;
+  codeId: string | null;
+  code: string | null;
+  comment: string | null;
+  isPending: boolean;
+  pendingSince: string | null;
+  updatedAt: string;
+}
+
+export interface CategoryResult {
+  categoryId: string;
+  name: string;
+  weight: number;
+  percent: number | null;
+  earned: number;
+  possible: number;
+  counted: number;
+  droppedAssignmentIds: string[];
+}
+
+export interface Grade {
+  /// Above 100 when extra credit has been earned.
+  percent: number | null;
+  letter: string | null;
+  categories: CategoryResult[];
+  pending: number;
+  missing: number;
+  ungraded: number;
+}
+
+export interface GridRow {
+  student: Student;
+  scores: Score[];
+  grade: Grade;
+}
+
+export interface PendingExcuse {
+  id: string;
+  assignmentId: string;
+  studentId: string;
+  code: string;
+  reason: string | null;
+}
+
+export interface ExcuseRequest {
+  id: string;
+  status: "PENDING" | "APPROVED" | "DENIED" | "CANCELLED";
+  gradebookId: string;
+  gradebookName: string;
+  className: string | null;
+  assignmentId: string;
+  assignmentName: string;
+  studentId: string;
+  studentName: string;
+  code: string;
+  reason: string | null;
+  requestedById: string;
+  requestedByName: string;
+  requestedAt: string;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
+export interface Grid {
+  categories: Category[];
+  assignments: Assignment[];
+  excuseRequests: PendingExcuse[];
+  rows: GridRow[];
+}
+
+export interface PendingItem {
+  scoreId: string;
+  gradebookId: string;
+  gradebookName: string;
+  className: string | null;
+  assignmentId: string;
+  assignmentName: string;
+  dueOn: string | null;
+  studentId: string;
+  studentName: string;
+  code: string | null;
+  pendingSince: string | null;
+  daysPending: number;
+}
+
+/// A whole assignment sitting in the queue: the work is in, none of it — or not
+/// all of it — has been marked.
+export interface PendingAssignment {
+  assignmentId: string;
+  gradebookId: string;
+  gradebookName: string;
+  className: string | null;
+  assignmentName: string;
+  dueOn: string | null;
+  pendingSince: string | null;
+  daysPending: number;
+  marked: number;
+  roster: number;
+}
+
+export interface Notification {
+  id: string;
+  type:
+    | "PENDING_SCORES"
+    | "UNGRADED_ASSIGNMENT"
+    | "MISSING_WORK"
+    | "GRADE_POSTED"
+    | "EXCUSE_REQUESTED"
+    | "EXCUSE_DECIDED"
+    | "MARK_ALERT"
+    | "SPECIAL_MARKS_DIGEST"
+    | "WEEKLY_PROGRESS";
+  title: string;
+  body: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  pendingDigest: "OFF" | "DAILY" | "WEEKLY";
+  emailEnabled: boolean;
+  digestHour: number;
+  pendingAfterDays: number;
+  markAlerts: boolean;
+  weeklyReport: boolean;
+  followUpDigest: boolean;
+}
+
+export interface ImportMark {
+  assignmentId: string | null;
+  assignmentName: string;
+  previous: string | null;
+  value: string;
+  status: "OK" | "WARNING" | "ERROR";
+  message: string | null;
+}
+
+export interface ImportPreviewRow {
+  rowNumber: number;
+  studentId: string | null;
+  studentLabel: string;
+  status: "OK" | "WARNING" | "ERROR";
+  message: string | null;
+  marks: ImportMark[];
+}
+
+export interface ImportPreview {
+  batch: {
+    id: string;
+    gradebookId: string;
+    fileName: string;
+    status: "PREVIEW" | "COMMITTED" | "CANCELLED" | "FAILED";
+    rowCount: number;
+    errorCount: number;
+    createdAt: string;
+    committedAt: string | null;
+  };
+  rows: ImportPreviewRow[];
+  unmatchedColumns: string[];
+  summary: { rows: number; marks: number; errors: number; warnings: number };
+}
+
+export interface FamilyClass {
+  gradebookId: string;
+  gradebookName: string;
+  className: string | null;
+  termName: string | null;
+  teacherNames: string[];
+  grade: Grade;
+}
+
+export interface FamilyStudent {
+  student: Student;
+  classes: FamilyClass[];
+}
+
+export interface FinalGrade {
+  student: Student;
+  /// What the marks add up to, untouched by any override.
+  calculated: Grade;
+  overridePercent: number | null;
+  overrideLetter: string | null;
+  overrideReason: string | null;
+  remark: string | null;
+  isReleased: boolean;
+  effectivePercent: number | null;
+  effectiveLetter: string | null;
+  updatedAt: string | null;
+}
+
+export type AttendanceStatus =
+  | "PRESENT"
+  | "TARDY"
+  | "ABSENT"
+  | "MIDDAY_ARRIVAL"
+  | "MIDDAY_DEPARTURE";
+
+export interface AttendanceRecord {
+  date: string;
+  status: AttendanceStatus;
+  /// P, T, A, MDA or MDD.
+  code: string;
+  note: string | null;
+}
+
+export interface AttendanceDay {
+  date: string;
+  students: { student: Student; record: AttendanceRecord | null }[];
+}
+
+export interface AttendanceHistory {
+  student: Student;
+  from: string;
+  to: string;
+  records: AttendanceRecord[];
+  summary: { recorded: number; counts: Record<AttendanceStatus, number> };
+}
+
+export interface SpecialMarkRow {
+  scoreId: string;
+  studentId: string;
+  studentName: string;
+  classId: string | null;
+  className: string;
+  gradebookId: string;
+  gradebookName: string;
+  teacherIds: string[];
+  teacherNames: string[];
+  assignmentId: string;
+  assignmentName: string;
+  dueOn: string | null;
+  code: string;
+  codeLabel: string;
+  comment: string | null;
+  markedOn: string;
+  daysOutstanding: number;
+}
+
+export interface SpecialMarksReport {
+  codes: string[] | null;
+  total: number;
+  groups: { key: string; label: string; rows: SpecialMarkRow[] }[];
+}
+
+export interface UngradedAssignment {
+  gradebookId: string;
+  gradebookName: string;
+  classId: string | null;
+  className: string;
+  assignmentId: string;
+  assignmentName: string;
+  dueOn: string | null;
+  handedIn: boolean;
+  roster: number;
+  withoutEntry: number;
+  students: string[];
+}
+
+export interface ReportMark {
+  points: number | null;
+  percent: number | null;
+  code: string | null;
+  codeLabel: string | null;
+  comment: string | null;
+  state: "graded" | "coded" | "handed-in" | "not-graded";
+}
+
+export interface GradebookReport {
+  gradebookId: string;
+  gradebookName: string;
+  classId: string | null;
+  className: string;
+  termName: string | null;
+  teacherNames: string[];
+  gradingMode: string;
+  categories: { name: string; weight: number }[];
+  assignments: {
+    id: string;
+    name: string;
+    category: string | null;
+    dueOn: string | null;
+    pointsPossible: number;
+    isExtraCredit: boolean;
+    average: number | null;
+  }[];
+  rows: {
+    studentId: string;
+    studentName: string;
+    marks: Record<string, ReportMark>;
+    percent: number | null;
+    letter: string | null;
+    missing: number;
+    pending: number;
+  }[];
+  classAverage: number | null;
+}
+
+export interface StudentGradebookReport {
+  student: { id: string; displayName: string };
+  classes: (GradebookReport & { notGraded: string[] })[];
+}

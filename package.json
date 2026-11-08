@@ -1,0 +1,29 @@
+{
+  "name": "gradebook",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:api": "npm run dev --workspace api",
+    "dev:web": "npm run dev --workspace web",
+    "build": "npm run build --workspace web && npm run build --workspace api",
+    "start": "npm run start --workspace api",
+    "typecheck": "npm run typecheck --workspace api && npm run typecheck --workspace web",
+    "test": "npm run test --workspace api",
+    "demo": "npm run demo --workspace api"
+  },
+  "allowScripts": {
+    "prisma@6.19.3": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true,
+    "@embedded-postgres/windows-x64@18.4.0-beta.17": true
+  }
+}
