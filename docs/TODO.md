@@ -141,7 +141,7 @@ Midday departure. Docs: README "Attendance".
   view (the API serves them both; the screen does not yet).
 - Holidays and non-school days are not modelled: any date can be recorded.
 
-### 3. Class resource embedding
+### 3. Class resource embedding — BUILT 2026-11-08
 
 Each class gets a resources area on its course profile: links, documents, etc.
 - Teachers add and remove resources; students and parents see them from their own login.
@@ -149,6 +149,25 @@ Each class gets a resources area on its course profile: links, documents, etc.
 - Needs: a `ClassResource` model (title, URL or uploaded file, order, visibility),
   and file storage if documents are uploaded rather than linked (S3 already used by
   the dropbox).
+
+**Changes**
+- Schema and migration `20261108010000_class_resources`: `ClassResource` (link or file,
+  `sortOrder`, `visibleToFamilies`) and `ResourceKind`.
+- `api/src/routes/resources.ts` (new): list, add link, upload, edit, move, delete and a
+  signed `open` link; `api/src/lib/resources.ts` holds the allowed file types and the
+  link check. Access is `requireSection`: teachers of the class and admins write, a family
+  with a child in the class reads the shared ones.
+- `family.ts`: the family class detail now returns `classId`.
+- Web: `components/Resources.tsx`, shown on the teacher class page and the family class page.
+  The dropbox link appears when the class accepts homework.
+
+**Still open**
+- A family sees resources only through a class whose gradebook is published (they reach
+  the class page through its grades). A parent view of every class, published or not, would fix it.
+- Deleting a resource removes the record but the stored file is deleted best-effort: the
+  server's AWS user (`gradebook-dropbox`) has no `s3:DeleteObject`, so uploads are orphaned
+  in the bucket until that permission is added for `resources/*`.
+- No per-resource folders or descriptions, and no drag-to-reorder (up/down buttons only).
 
 ### 4. Reports — BUILT 2026-11-07
 

@@ -3,11 +3,13 @@ import { api } from "../api/client";
 import type { Grade, Student } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Spinner, percent, useAsync } from "../components/common";
+import { ResourcesCard } from "../components/Resources";
 
 interface FamilyDetail {
   student: Student;
   gradebookName: string;
   className: string | null;
+  classId: string | null;
   grade: Grade;
   assignments: {
     id: string;
@@ -131,6 +133,8 @@ export function FamilyClassDetail() {
           </tbody>
         </table>
       </div>
+
+      {data.classId && <ResourcesCard classId={data.classId} />}
     </div>
   );
 }

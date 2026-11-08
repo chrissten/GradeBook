@@ -4,6 +4,7 @@ import { api, download } from "../api/client";
 import type { Gradebook, SchoolClass, Student, Term, User } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+import { ResourcesCard } from "../components/Resources";
 
 interface RosterEntry {
   student: Student;
@@ -131,6 +132,8 @@ export function ClassDetail() {
           </table>
         )}
       </div>
+
+      <ResourcesCard classId={classId!} />
 
       <TeachersCard
         classId={classId!}

@@ -277,6 +277,7 @@ model CourseSection {
   enrollments Enrollment[]
   gradebooks  Gradebook[]
   homework    DropboxSubmission[]
+  resources   ClassResource[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -939,4 +940,37 @@ model DropboxSubmission {
   @@index([classId, createdAt])
   @@index([sectionId, createdAt])
   @@index([assignmentId])
+}
+
+enum ResourceKind {
+  LINK
+  FILE
+}
+
+/// Something a teacher puts on a class for its students and parents: a link, or a
+/// document kept in the same private bucket as the homework dropbox. Families see
+/// only the ones marked visible, and only for a class one of their children is in.
+model ClassResource {
+  id        String        @id @default(uuid())
+  sectionId String
+  section   CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  kind        ResourceKind
+  title       String
+  /// LINK: the address to open.
+  url         String?
+  /// FILE: where it sits in the bucket, and what to call it when it is downloaded.
+  fileKey     String?
+  fileName    String?
+  contentType String?
+  sizeBytes   Int?
+
+  /// Lowest first. New ones go to the end.
+  sortOrder         Int     @default(0)
+  visibleToFamilies Boolean @default(true)
+
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([sectionId, sortOrder])
 }

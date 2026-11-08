@@ -115,6 +115,8 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
             student: studentSchema,
             gradebookName: z.string(),
             className: z.string().nullable(),
+            /// The class itself, for its resources.
+            classId: z.string().nullable(),
             grade: gradeSchema,
             /// Present only once the teacher has released it.
             finalGrade: z
@@ -184,6 +186,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
         student: row.student,
         gradebookName: gradebook.name,
         className: gradebook.section?.name ?? null,
+        classId: gradebook.section?.id ?? null,
         grade: row.grade,
         finalGrade:
           released?.isReleased === true

@@ -463,6 +463,17 @@ In the app: **Export grades** on a gradebook (and on each row of a class page),
 **Transcript** and **Export roster** under People → Students, and a parent's own
 **Download grade report** on their family page.
 
+## Class resources
+
+Each class has a **Resources** card: links and uploaded documents (PDF, Word, Excel,
+PowerPoint, images, up to 25 MB). A teacher of the class, or an administrator, adds,
+reorders, hides and removes them. A student, or a parent of a child in the class, sees the ones
+marked *Shared* on the class page (the family class screen), and a class that takes
+homework through the dropbox also shows the link to hand it in. Files live in the same private
+bucket as the dropbox under `resources/<class id>/`, and are opened through a ten-minute signed
+link, never a public URL. Only plain `http(s)` addresses are accepted as links, and the file
+type is taken from the extension, never from the browser (HTML and SVG are refused).
+
 ## Homework dropbox
 
 A public page at **`/dropbox`** — no login — also reachable as
