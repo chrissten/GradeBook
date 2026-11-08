@@ -18,10 +18,12 @@ const envSchema = z.object({
   /// Where the app lives, for links inside digest emails.
   APP_URL: z.string().default("http://localhost:5173"),
 
-  /// Email is optional: with no SMTP_URL the digest is written to the log and the
-  /// in-app notification still appears, so nothing silently fails in development.
-  SMTP_URL: z.string().optional(),
-  MAIL_FROM: z.string().default("GradeBook <no-reply@example.edu>"),
+  /// Email goes out through Amazon SES (see lib/mailer.ts) and only when this is
+  /// "true". Off by default so a development run, which may hold real AWS
+  /// credentials, never emails a parent; the message is logged instead.
+  SEND_EMAIL: z.enum(["true", "false"]).default("false"),
+  /// Must be an address on a domain verified in SES (diaclassical.org).
+  MAIL_FROM: z.string().default("DIA GradeBook <no-reply@diaclassical.org>"),
 
   /// Homework dropbox. Files go to this private S3 bucket and the instructor is
   /// told by SES. Credentials come from the standard AWS chain: AWS_PROFILE=DIA on

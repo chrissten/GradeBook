@@ -245,7 +245,9 @@ Builds on the existing notification types (`PENDING_SCORES`, `UNGRADED_ASSIGNMEN
 - No alert when a gradebook is published after the mark was entered, none for student
   logins, and none for imports or copies.
 - The follow-up list and weekly report cannot yet be previewed on screen before sending.
-- Email only goes out with `SMTP_URL` set; confirm it is configured on Railway.
+- Email goes out through Amazon SES from `no-reply@diaclassical.org` when `SEND_EMAIL=true`
+  (set on Railway 2026-11-07). The AWS user `gradebook-dropbox` was given permission to
+  send from the `diaclassical.org` identity. Bounces and complaints are not handled yet.
 - A parent with several children gets one email per save, not a daily roll-up.
 
 ### 7. Communication tracking

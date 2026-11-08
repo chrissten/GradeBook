@@ -1,18 +1,12 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import { SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { env } from "../env.js";
+import { ses } from "./aws.js";
 
-let transport: Transporter | null = null;
-
-/// Email is optional on purpose. With no SMTP_URL configured the message is
-/// logged instead of sent, so a development run never mails a real parent and a
-/// misconfigured deploy fails loudly in the log rather than silently dropping
-/// notifications.
-function getTransport() {
-  if (!env.SMTP_URL) return null;
-  transport ??= nodemailer.createTransport(env.SMTP_URL);
-  return transport;
-}
-
+/// Email goes out through Amazon SES, from an address on a domain verified there
+/// (no-reply@diaclassical.org). It is off unless SEND_EMAIL=true, on purpose: with
+/// AWS credentials on a laptop, a development run would otherwise email real
+/// parents. When off, the message is logged and the in-app notification still
+/// appears, so nothing silently fails.
 export interface Mail {
   to: string;
   subject: string;
@@ -21,13 +15,26 @@ export interface Mail {
 }
 
 export async function sendMail(mail: Mail, log: { info: (o: unknown, m: string) => void }) {
-  const sender = getTransport();
-  if (!sender) {
-    log.info({ to: mail.to, subject: mail.subject }, "email not configured; logging instead");
+  if (env.SEND_EMAIL !== "true") {
+    log.info({ to: mail.to, subject: mail.subject }, "email not enabled; logging instead");
     return { sent: false };
   }
 
-  await sender.sendMail({ from: env.MAIL_FROM, ...mail });
+  await ses.send(
+    new SendEmailCommand({
+      FromEmailAddress: env.MAIL_FROM,
+      Destination: { ToAddresses: [mail.to] },
+      Content: {
+        Simple: {
+          Subject: { Data: mail.subject, Charset: "UTF-8" },
+          Body: {
+            Text: { Data: mail.text, Charset: "UTF-8" },
+            ...(mail.html ? { Html: { Data: mail.html, Charset: "UTF-8" } } : {}),
+          },
+        },
+      },
+    }),
+  );
   return { sent: true };
 }
 

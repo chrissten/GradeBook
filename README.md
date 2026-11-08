@@ -41,7 +41,7 @@ some.
 - **API** — Fastify 5, TypeScript, Prisma 6, Postgres
 - **Auth** — JWT access tokens (15m) + rotating refresh tokens stored hashed per device
 - **Spreadsheets** — ExcelJS, for both the import and the prefilled download
-- **Email** — nodemailer over SMTP, optional: with no `SMTP_URL` the digest is logged
+- **Email** — Amazon SES from `no-reply@diaclassical.org`, only when `SEND_EMAIL=true`: otherwise the digest is logged
 - **Hosting** — Railway, one service serving both the API and the built web app
 
 ## Where it is running
@@ -263,7 +263,7 @@ reach further than the screen.
 ## Notifications
 
 Beyond the pending digest, three messages (each an in-app notification, plus an email
-unless the person turned email off; with no `SMTP_URL` the email is logged instead).
+unless the person turned email off; the email is sent through Amazon SES from `no-reply@diaclassical.org`, and only when `SEND_EMAIL=true`, otherwise it is logged instead).
 The scheduler (`ENABLE_SCHEDULER=true`) checks the school's clock every hour.
 
 - **Parent alert.** When a teacher marks work MWP, MWA, MUR, INC or REDO, each guardian
@@ -311,7 +311,7 @@ queue is then one indexed read rather than a join across every mark in the schoo
   is worth a nudge. `POST /notifications/send-pending-digest` forces their own
   digest immediately, which is how you check the settings without waiting.
 
-With no `SMTP_URL` configured the email is written to the log instead of sent, so
+With `SEND_EMAIL` not set to `true` the email is written to the log instead of sent, so
 a development run never mails a parent and a misconfigured deploy fails loudly.
 
 ## Preloading and copying
