@@ -460,7 +460,15 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 **Still open**
 - **The daily task list (layer 3):** each student's lines for a date, merged across their classes,
   and a family and student screen to read the plan. The API already allows a family to read a plan.
-- **Weeks 1-6** (18 Aug - 2 Oct) are in neither document, and neither is the spring semester.
+- **Weeks 1-6 (18 Aug - 2 Oct) have no written plans, by design of history:** the school is new
+  this year, so those weeks were taught without them. They are to be backfilled for future
+  years. The spring semester's plans are not written yet either.
+- **Carrying a plan into next year.** A plan is stored by date, but both existing plans are really
+  addressed by instructional week and weekday (Algebra's has no dates at all), and the loader
+  already turns a week and weekday into a date through the calendar. Reusing this year's plans
+  (and the backfilled early weeks) next year means copying a class's plan onto the new year's
+  calendar by week and weekday: skip closures, flag a week that has no lessons, and keep the work
+  sets. Not built.
 - **Due dates:** should a due line in the plan create or follow a gradebook assignment's due date?
   Today they are separate, so a moved date has to be changed in both places.
 - **Editor conveniences:** copy a day or week, drag to reorder, a template for the weekly rhythm (the
@@ -471,7 +479,8 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 
 ### Questions to take back to the head of school and the teachers (lesson plans)
 
-1. **Weeks 1-6, and the spring semester:** where are those plans, and who writes them?
+1. **The spring semester:** who writes those plans, and by when? (Weeks 1-6 are answered: none
+   exist, and they will be backfilled for future years.)
 2. **Who owns a due date,** the plan or the gradebook? The editor can keep them in step if one is
    the source.
 3. **Do other teachers' plans look like these two?** The format comes from one teacher's two
