@@ -85,6 +85,7 @@ model User {
   preferences           NotificationPreference?
   notificationAddresses NotificationAddress[]
   participationComments ParticipationComment[]
+  planSnippets          PlanSnippet[]
   notesWritten          StudentNote[]           @relation("NoteAuthor")
   noteEvents            StudentNoteEvent[]
   refreshTokens         RefreshToken[]
@@ -330,6 +331,116 @@ model CalendarEntry {
   @@index([yearId, startDate])
 }
 
+// ---------------------------------------------------------------------------
+// Lesson plans
+// ---------------------------------------------------------------------------
+
+/// What a line of a day's plan is. The kinds come from the school's own plans
+/// (Introductory Physics, Algebra 2): a class day is a topic, an activity or a test; a
+/// day at home is reading, review, writing, preparation or work to do; and a work set
+/// comes round again as a check or a due date.
+enum PlanItemKind {
+  /// What is covered in class: "Chapter 3 Lessons 3.1 & 3.2".
+  TOPIC
+  /// Something done in class: a lab, memory work, a discussion, a class review.
+  ACTIVITY
+  /// A test, quiz or final.
+  TEST
+  /// Read, read and study, preview, reread (at home).
+  READ
+  /// Review or study (at home).
+  REVIEW
+  /// Write: a lab report section.
+  WRITE
+  /// Prepare, print, set up for tomorrow or for a lab.
+  PREPARE
+  /// A work set to complete, or a part of one (at home).
+  WORK
+  /// The independent work check on a work set, on a later class day.
+  CHECK
+  /// A work set handed in or due.
+  DUE
+  /// A plain line of text.
+  NOTE
+}
+
+/// A class's plan for one lesson day. Only days the school calendar says are lessons
+/// (on campus or homeschool) can have one; the calendar, not the plan, says which kind
+/// of day it is. `noClass` marks a lesson day the class does not meet, with the reason:
+/// a final-exam day, say.
+model PlanDay {
+  id        String        @id @default(uuid())
+  sectionId String
+  section   CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  date    DateTime @db.Date
+  noClass String?
+
+  items PlanItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sectionId, date])
+}
+
+model PlanItem {
+  id       String       @id @default(uuid())
+  dayId    String
+  day      PlanDay      @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  position Int
+  kind     PlanItemKind
+
+  /// The line itself, for every kind but the three that name a work set.
+  text String @default("")
+
+  /// For WORK, which problems or which part is assigned that day ("1, 3, 5, 9-21",
+  /// "#1-5", "first half"). For CHECK and DUE, an override of what the work set adds
+  /// up to. Problem numbers are counted; anything else is just shown.
+  scope String?
+
+  /// Sub-lines under the item: "Check your answers and make corrections."
+  notes String[] @default([])
+
+  workId String?
+  work   PlanWork? @relation(fields: [workId], references: [id], onDelete: SetNull)
+
+  @@index([dayId, position])
+  @@index([workId])
+}
+
+/// A piece of work the class does, named once and shown wherever it comes up: assigned on
+/// one day (in one part or several), checked or handed in on another. Its size is worked
+/// out from what was assigned, so "Independent work check: Lesson 2.6 (22 exercises)" cannot
+/// disagree with the list it checks.
+model PlanWork {
+  id        String        @id @default(uuid())
+  sectionId String
+  section   CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  /// "Chapter 4 Energy Calculation Set 3, pg. 106". Unique within the class.
+  title String
+
+  items PlanItem[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([sectionId, title])
+}
+
+/// A sentence a teacher keeps to add to an item without retyping it ("Check your answers and
+/// make corrections. Contact your teacher if you still need help."). Copied into the item,
+/// not linked, so changing the snippet later changes nothing already planned.
+model PlanSnippet {
+  id        String @id @default(uuid())
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  sortOrder Int    @default(0)
+
+  @@index([userId, sortOrder])
+}
+
 /// One class a teacher meets — "Math 7, Period 3". Called a *class* everywhere in
 /// the UI; the model avoids that word because it is reserved in JavaScript.
 model CourseSection {
@@ -356,6 +467,8 @@ model CourseSection {
   gradebooks  Gradebook[]
   homework    DropboxSubmission[]
   resources   ClassResource[]
+  planDays    PlanDay[]
+  planWork    PlanWork[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

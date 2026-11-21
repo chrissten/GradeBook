@@ -68,6 +68,9 @@ export function ClassDetail() {
           </div>
         </div>
         <div className="row">
+          <Link className="btn secondary" to={`/classes/${classId}/plan`}>
+            Lesson plan
+          </Link>
           {access.isAdmin && (
             <button className="secondary" onClick={() => setEditing(true)}>
               Edit class

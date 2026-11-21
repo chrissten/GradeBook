@@ -1,0 +1,542 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api } from "../api/client";
+import { formatDay, formatRange, today } from "../api/calendar";
+import {
+  KINDS,
+  KIND_ORDER,
+  addDays,
+  countText,
+  isWorkKind,
+  itemTitle,
+  weekStart,
+} from "../api/plans";
+import type { PlanDay, PlanItem, PlanItemKind, PlanWorkSummary, SchoolClass } from "../api/types";
+import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+
+/// A class's lesson plan, a week at a time, laid against the school calendar: the calendar
+/// says whether a date is on campus, at home or closed, and the plan says what the class does
+/// on it. Checks and due dates take their size from the work they refer to, so "(22
+/// exercises)" is counted, never typed.
+export function ClassPlan() {
+  const { classId } = useParams();
+  const toast = useToast();
+  const [start, setStart] = useState(() => weekStart(today()));
+  const [editing, setEditing] = useState<string | null>(null);
+  const [savedSentences, setSavedSentences] = useState(false);
+
+  const schoolClass = useAsync(
+    async () => (await api<{ classes: SchoolClass[] }>("/classes")).classes.find((c) => c.id === classId) ?? null,
+    [classId],
+  );
+  const plan = useAsync(
+    () => api<{ days: PlanDay[] }>(`/classes/${classId}/plan?from=${start}&to=${addDays(start, 6)}`),
+    [classId, start],
+  );
+  const work = useAsync(() => api<{ work: PlanWorkSummary[] }>(`/classes/${classId}/plan/work`), [classId]);
+  const sentences = useAsync(() => api<{ snippets: string[] }>("/plan/snippets"), []);
+
+  if (plan.loading && !plan.data) return <Spinner />;
+  if (plan.error) return <div className="notice error">{plan.error}</div>;
+
+  // Monday to Friday: the school week. A weekend never has a plan.
+  const days = (plan.data?.days ?? []).filter((d) => d.weekday >= 1 && d.weekday <= 5);
+  const week = days.find((d) => d.week)?.week ?? null;
+  const workTitles = (work.data?.work ?? []).map((w) => w.title);
+
+  const refresh = () => {
+    plan.refresh();
+    work.refresh();
+  };
+
+  async function rename(item: PlanWorkSummary) {
+    const title = window.prompt("Name this piece of work (it changes everywhere it appears):", item.title);
+    if (!title || title.trim() === item.title) return;
+    try {
+      await api(`/classes/${classId}/plan/work/${item.id}`, { method: "PATCH", body: { title } });
+      toast.show("Renamed.");
+      refresh();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="pagehead">
+        <div>
+          <div className="crumb">
+            <Link to="/classes">Classes</Link> / <Link to={`/classes/${classId}`}>{schoolClass.data?.name ?? "Class"}</Link>
+          </div>
+          <h1>Lesson plan</h1>
+          <div className="small muted">
+            {week ? `Week ${week} · ` : ""}
+            {formatRange(addDays(start, 1), addDays(start, 5))}
+          </div>
+        </div>
+        <div className="row wrap">
+          <button className="secondary" onClick={() => setStart(addDays(start, -7))} aria-label="Previous week">
+            ‹ Previous
+          </button>
+          <button className="secondary" onClick={() => setStart(weekStart(today()))}>
+            This week
+          </button>
+          <button className="secondary" onClick={() => setStart(addDays(start, 7))} aria-label="Next week">
+            Next ›
+          </button>
+          <input
+            type="date"
+            style={{ width: 160 }}
+            aria-label="Go to a date"
+            value={addDays(start, 1)}
+            onChange={(e) => e.target.value && setStart(weekStart(e.target.value))}
+          />
+        </div>
+      </div>
+
+      <div className="plan-days">
+        {days.map((day) =>
+          editing === day.date ? (
+            <DayEditor
+              key={day.date}
+              classId={classId!}
+              day={day}
+              workTitles={workTitles}
+              sentences={sentences.data?.snippets ?? []}
+              onCancel={() => setEditing(null)}
+              onSaved={() => {
+                setEditing(null);
+                refresh();
+              }}
+            />
+          ) : (
+            <DayCard key={day.date} day={day} onEdit={() => setEditing(day.date)} />
+          ),
+        )}
+      </div>
+
+      <div className="card">
+        <div className="row spread">
+          <h2 style={{ margin: 0 }}>Work in this class</h2>
+          <button className="ghost small" onClick={() => setSavedSentences(true)}>
+            My saved sentences
+          </button>
+        </div>
+        {(work.data?.work.length ?? 0) === 0 ? (
+          <div className="small muted" style={{ marginTop: 8 }}>
+            Pieces of work appear here once a plan names them. Each is assigned on one day and checked
+            or collected on another.
+          </div>
+        ) : (
+          <table className="list" style={{ marginTop: 10 }}>
+            <thead>
+              <tr>
+                <th>Work</th>
+                <th>Assigned</th>
+                <th>Due</th>
+                <th>Size</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {work.data?.work.map((w) => (
+                <tr key={w.id}>
+                  <td>{w.title}</td>
+                  <td>{w.assignedOn ? formatDay(w.assignedOn) : <span className="muted">—</span>}</td>
+                  <td>{w.dueOn ? formatDay(w.dueOn) : <span className="muted">—</span>}</td>
+                  <td title={w.shown ?? undefined}>{countText(w.count) || <span className="muted">—</span>}</td>
+                  <td style={{ textAlign: "right" }}>
+                    <button className="ghost small" onClick={() => rename(w)}>
+                      Rename
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {savedSentences && (
+        <SentencesDialog
+          sentences={sentences.data?.snippets ?? []}
+          onClose={() => setSavedSentences(false)}
+          onSaved={() => {
+            setSavedSentences(false);
+            sentences.refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* --- One day, as read ------------------------------------------------------- */
+
+function typeChip(day: PlanDay) {
+  switch (day.type) {
+    case "CAMPUS":
+      return <span className="chip cal-chip cal-campus">On campus</span>;
+    case "HOMESCHOOL":
+      return <span className="chip cal-chip cal-home">At home</span>;
+    case "CLOSED":
+      return <span className="chip cal-chip cal-closed">Closed{day.name ? `: ${day.name}` : ""}</span>;
+    case "SPECIAL_EVENT":
+      return <span className="chip cal-chip cal-event">{day.name ?? "Teacher training day"}</span>;
+    default:
+      return <span className="chip cal-chip cal-none">No school</span>;
+  }
+}
+
+const isLesson = (day: PlanDay) => day.type === "CAMPUS" || day.type === "HOMESCHOOL";
+
+function DayCard({ day, onEdit }: { day: PlanDay; onEdit: () => void }) {
+  const lesson = isLesson(day);
+  return (
+    <div className="card plan-day">
+      <div className="row spread">
+        <div className="row" style={{ gap: 10 }}>
+          <h3 style={{ margin: 0 }}>{formatDay(day.date, true).replace(/, \d{4}$/, "")}</h3>
+          {typeChip(day)}
+        </div>
+        {lesson && (
+          <button className="ghost small" onClick={onEdit}>
+            {day.items.length || day.noClass ? "Edit" : "Plan this day"}
+          </button>
+        )}
+      </div>
+
+      {day.noClass && <div className="notice warn" style={{ marginTop: 10 }}>No class: {day.noClass}</div>}
+
+      {day.items.length > 0 && (
+        <ul className="plan-lines">
+          {day.items.map((item) => (
+            <ItemLine key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+      {lesson && day.items.length === 0 && !day.noClass && (
+        <div className="small muted" style={{ marginTop: 8 }}>
+          Nothing planned yet.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ItemLine({ item }: { item: PlanItem }) {
+  const size = countText(item.count);
+  return (
+    <li>
+      <div>
+        <strong>{KINDS[item.kind].label}:</strong> {itemTitle(item)}
+        {item.kind === "WORK" && item.scope && <span className="muted"> — {item.scope}</span>}
+        {item.kind !== "WORK" && isWorkKind(item.kind) && item.scope && !size && (
+          <span className="muted"> — {item.scope}</span>
+        )}
+        {size && (
+          <span className="chip plan-count" title={item.shown ?? undefined}>
+            {size}
+          </span>
+        )}
+      </div>
+      {item.notes.map((note, i) => (
+        <div key={i} className="small muted plan-note">
+          {note}
+        </div>
+      ))}
+      {item.warnings.map((warning) => (
+        <div key={warning} className="small plan-warn">
+          Check the problem list: {warning}.
+        </div>
+      ))}
+    </li>
+  );
+}
+
+/* --- One day, being edited -------------------------------------------------- */
+
+interface Draft {
+  key: number;
+  kind: PlanItemKind;
+  text: string;
+  work: string;
+  scope: string;
+  notes: string;
+}
+
+let nextKey = 1;
+const draftOf = (item: PlanItem): Draft => ({
+  key: nextKey++,
+  kind: item.kind,
+  text: item.text,
+  work: item.work?.title ?? "",
+  scope: item.scope ?? "",
+  notes: item.notes.join("\n"),
+});
+
+function DayEditor({
+  classId,
+  day,
+  workTitles,
+  sentences,
+  onCancel,
+  onSaved,
+}: {
+  classId: string;
+  day: PlanDay;
+  workTitles: string[];
+  sentences: string[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [drafts, setDrafts] = useState<Draft[]>(() => day.items.map(draftOf));
+  const [noClass, setNoClass] = useState(day.noClass !== null);
+  const [reason, setReason] = useState(day.noClass ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const firstKind: PlanItemKind = day.type === "CAMPUS" ? "TOPIC" : "READ";
+  const change = (key: number, patch: Partial<Draft>) =>
+    setDrafts((list) => list.map((d) => (d.key === key ? { ...d, ...patch } : d)));
+  const move = (index: number, by: number) =>
+    setDrafts((list) => {
+      const next = [...list];
+      const to = index + by;
+      if (to < 0 || to >= next.length) return list;
+      [next[index], next[to]] = [next[to]!, next[index]!];
+      return next;
+    });
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api(`/classes/${classId}/plan/days/${day.date}`, {
+        method: "PUT",
+        body: {
+          noClass: noClass ? reason.trim() || "No class" : null,
+          items: drafts.map((d) => ({
+            kind: d.kind,
+            ...(isWorkKind(d.kind)
+              ? { work: d.work, scope: d.scope.trim() || null }
+              : { text: d.text }),
+            notes: d.notes.split("\n"),
+          })),
+        },
+      });
+      toast.show("Saved.");
+      onSaved();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="card plan-day plan-editing">
+      <div className="row spread">
+        <div className="row" style={{ gap: 10 }}>
+          <h3 style={{ margin: 0 }}>{formatDay(day.date, true).replace(/, \d{4}$/, "")}</h3>
+          {typeChip(day)}
+        </div>
+      </div>
+
+      <label className="row small" style={{ gap: 8, margin: "12px 0 4px" }}>
+        <input
+          type="checkbox"
+          style={{ width: "auto" }}
+          checked={noClass}
+          onChange={(e) => setNoClass(e.target.checked)}
+        />
+        The class does not meet this day
+      </label>
+      {noClass && (
+        <input
+          placeholder="Why (for example: Final exams)"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          style={{ marginBottom: 10 }}
+        />
+      )}
+
+      <datalist id="plan-work-titles">
+        {workTitles.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+
+      <div className="plan-rows">
+        {drafts.map((d, index) => (
+          <div key={d.key} className="plan-row">
+            <select
+              value={d.kind}
+              onChange={(e) => change(d.key, { kind: e.target.value as PlanItemKind })}
+              aria-label="Kind of line"
+            >
+              {(["Class day", "At home", "Other"] as const).map((group) => (
+                <optgroup key={group} label={group}>
+                  {KIND_ORDER.filter((k) => KINDS[k].group === group).map((k) => (
+                    <option key={k} value={k}>
+                      {KINDS[k].label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+
+            {isWorkKind(d.kind) ? (
+              <div className="plan-fields">
+                <input
+                  list="plan-work-titles"
+                  placeholder="Which work (for example: Lesson 2.6 Exercises)"
+                  value={d.work}
+                  onChange={(e) => change(d.key, { work: e.target.value })}
+                  aria-label="Work"
+                />
+                <input
+                  placeholder={
+                    d.kind === "WORK"
+                      ? "Problems or part: 1, 3, 5, 9–21 · #1–5 · first half"
+                      : "Leave blank to use everything that was assigned"
+                  }
+                  value={d.scope}
+                  onChange={(e) => change(d.key, { scope: e.target.value })}
+                  aria-label="Problems"
+                />
+              </div>
+            ) : (
+              <input
+                placeholder="What it is"
+                value={d.text}
+                onChange={(e) => change(d.key, { text: e.target.value })}
+                aria-label="Text"
+              />
+            )}
+
+            <textarea
+              className="plan-notes"
+              rows={Math.max(1, Math.min(4, d.notes.split("\n").length))}
+              placeholder="Notes under this line, one per line (optional)"
+              value={d.notes}
+              onChange={(e) => change(d.key, { notes: e.target.value })}
+              aria-label="Notes"
+            />
+
+            <div className="row plan-actions">
+              {sentences.length > 0 && (
+                <select
+                  value=""
+                  aria-label="Add a saved sentence"
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    change(d.key, { notes: d.notes ? `${d.notes}\n${e.target.value}` : e.target.value });
+                  }}
+                  style={{ maxWidth: 190 }}
+                >
+                  <option value="">Add a saved sentence…</option>
+                  {sentences.map((s) => (
+                    <option key={s} value={s}>
+                      {s.length > 60 ? `${s.slice(0, 57)}…` : s}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <span style={{ marginLeft: "auto" }} />
+              <button className="ghost small" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Move up">
+                ↑
+              </button>
+              <button
+                className="ghost small"
+                onClick={() => move(index, 1)}
+                disabled={index === drafts.length - 1}
+                aria-label="Move down"
+              >
+                ↓
+              </button>
+              <button
+                className="ghost small"
+                onClick={() => setDrafts((list) => list.filter((x) => x.key !== d.key))}
+                aria-label="Remove this line"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="row" style={{ marginTop: 12 }}>
+        <button
+          className="secondary"
+          onClick={() =>
+            setDrafts((list) => [
+              ...list,
+              { key: nextKey++, kind: firstKind, text: "", work: "", scope: "", notes: "" },
+            ])
+          }
+        >
+          + Add a line
+        </button>
+        <span style={{ marginLeft: "auto" }} />
+        <button className="secondary" onClick={onCancel} disabled={saving}>
+          Cancel
+        </button>
+        <button onClick={save} disabled={saving}>
+          Save day
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* --- My saved sentences ----------------------------------------------------- */
+
+function SentencesDialog({
+  sentences,
+  onClose,
+  onSaved,
+}: {
+  sentences: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [text, setText] = useState(sentences.join("\n"));
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api("/plan/snippets", { method: "PUT", body: { snippets: text.split("\n") } });
+      toast.show("Saved.");
+      onSaved();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="My saved sentences"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button onClick={save} disabled={saving}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <Field
+        label="One sentence per line"
+        hint="You can add any of these under a line of a plan with one click. Changing one later does not change what is already planned."
+      >
+        <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+      </Field>
+    </Dialog>
+  );
+}

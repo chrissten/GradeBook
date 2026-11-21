@@ -480,3 +480,52 @@ export interface CalendarDay {
   /// with no lessons.
   week: number | null;
 }
+
+export type PlanItemKind =
+  | "TOPIC"
+  | "ACTIVITY"
+  | "TEST"
+  | "READ"
+  | "REVIEW"
+  | "WRITE"
+  | "PREPARE"
+  | "WORK"
+  | "CHECK"
+  | "DUE"
+  | "NOTE";
+
+export interface PlanItem {
+  id: string;
+  kind: PlanItemKind;
+  text: string;
+  /// WORK: which problems or part; CHECK and DUE: an override of what the work adds up to.
+  scope: string | null;
+  notes: string[];
+  work: { id: string; title: string } | null;
+  /// The problems as shown, and how many when they are numbers.
+  shown: string | null;
+  count: number | null;
+  /// A number written twice or out of order in a list that still counts.
+  warnings: string[];
+}
+
+export interface PlanDay {
+  date: string;
+  weekday: number;
+  type: CalendarDayType;
+  name: string | null;
+  week: number | null;
+  /// Why the class does not meet on a lesson day, when it does not.
+  noClass: string | null;
+  items: PlanItem[];
+}
+
+export interface PlanWorkSummary {
+  id: string;
+  title: string;
+  count: number | null;
+  shown: string | null;
+  assignedOn: string | null;
+  dueOn: string | null;
+  uses: number;
+}

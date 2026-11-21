@@ -282,6 +282,54 @@ calendar (the PDF on diaclassical.org) as data.
   names (Labor Day, Fall Break...) are the usual ones for those dates, since the printed
   calendar colours them but does not name them: rename any that are wrong.
 
+## Lesson plans
+
+Each class has a **lesson plan**, a week at a time, on **Classes → (a class) → Lesson plan**.
+It is laid against the school calendar: the calendar says whether a date is on campus, at
+home or closed, and the plan says what the class does on it. The shape comes from the two
+plans the school already writes in Word (Introductory Physics and Algebra 2).
+
+- **A day is a short list of lines.** Class days hold a topic, an activity (a lab, memory
+  work, a discussion) or a test; days at home hold reading, review, writing, preparation and
+  work to do. A **Note** is a plain line. Each line can carry notes underneath it ("Check your
+  answers and make corrections"), and each teacher keeps a list of **saved sentences** to add
+  with one click (copied into the line, so changing one later changes nothing already planned).
+- **Only a lesson day takes a plan.** A closure, a teacher training day, a weekend and a date
+  outside any school year are refused, so the plan can never disagree with the calendar. A
+  lesson day the class does not meet (a final-exam day) is marked **The class does not meet
+  this day**, with the reason.
+- **A piece of work is named once** and comes round again as a check or a due date.
+  "Complete: Lesson 2.6 Exercises" (with its problem list, `1, 3, 5, 9-21`) on Monday, and
+  "Independent work check" or "Due" for the same work on Tuesday. The size, "(22 exercises)", is
+  **counted from the problem list, never typed**, so a check cannot disagree with the list it
+  checks. Work assigned in parts (`#1-4` Friday, `#5-8` Monday) adds up across them; a check
+  that covers only some of it says which (`6-10`). Problem lists are read as the plans write
+  them (`1,  3,  5`, `1 - 10`, `#1-5`, `pp. 105 - 106, #1-2`); page references are ignored; text
+  that is not numbers ("first half") is shown, not counted.
+- **Typos are flagged, not hidden.** A number written twice, or one that steps backwards
+  (`29, 21, 33` for 31), is shown under the line as "Check the problem list". The list still counts.
+- **Who sees and changes it.** Anyone who can see a class can read its plan through the API (its
+  teachers, administrators, a family with a child in it); only the class's teachers and
+  administrators change it. There is no family or student screen yet.
+- `api/src/lib/plans.ts` holds the logic (problem lists, sizes, checking a day) and
+  `plans.test.ts` tests it on lines copied from the two plans; `lib/planDb.ts` loads and saves;
+  `routes/plans.ts` is the API: `GET /classes/:id/plan?from=&to=`,
+  `PUT /classes/:id/plan/days/:date` (the whole day at once),
+  `GET /classes/:id/plan/work`, `PATCH /classes/:id/plan/work/:workId` (rename it everywhere),
+  `GET` and `PUT /plan/snippets`.
+- **Loading the plans already written in Word.** `api/scripts/plans/extract_plan.py` reads one of
+  the two Word plans into JSON (`pip install python-docx`), and `api/scripts/load-plan.ts` loads
+  that into a class. It is a one-off bridge for these two documents, not a feature. It is a dry
+  run unless you pass `--write`, tells you which database it is using, and refuses to write to
+  one that is not on this machine without `--allow-remote`. The dry run reports counts that
+  disagree with the document and problem lists worth a second look.
+
+```powershell
+python api/scripts/plans/extract_plan.py physics "Introductory Physics - Mr Stehno.docx" physics.json
+npx tsx api/scripts/load-plan.ts physics.json --class "Introductory Physics"          # a dry run
+npx tsx api/scripts/load-plan.ts physics.json --class "Introductory Physics" --write
+```
+
 ## Reports
 
 The **Reports** screen (and a spreadsheet of each) for everyone, scoped to what the

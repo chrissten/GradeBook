@@ -1103,3 +1103,84 @@ table.cal td.cal-today {
   outline-offset: -2px;
   font-weight: 700;
 }
+
+/* --- Lesson plans ---------------------------------------------------------- */
+
+.plan-days {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.plan-days .card + .card {
+  margin-top: 0;
+}
+
+.plan-day h3 {
+  font-size: 1.05rem;
+}
+
+ul.plan-lines {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.plan-note {
+  padding-left: 14px;
+}
+
+.plan-warn {
+  padding-left: 14px;
+  color: var(--absent);
+}
+
+.chip.plan-count {
+  margin-left: 8px;
+  background: rgba(7, 51, 54, 0.08);
+  font-weight: 500;
+}
+
+.plan-editing {
+  outline: 2px solid var(--navy-light);
+}
+
+.plan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 8px 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbfaf5;
+}
+
+.plan-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.plan-notes,
+.plan-actions {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .plan-row {
+    grid-template-columns: 1fr;
+  }
+  .plan-fields {
+    grid-template-columns: 1fr;
+  }
+}

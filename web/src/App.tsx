@@ -10,6 +10,7 @@ import { SetPassword } from "./pages/SetPassword";
 import { Home } from "./pages/Home";
 import { Classes } from "./pages/Classes";
 import { ClassDetail } from "./pages/ClassDetail";
+import { ClassPlan } from "./pages/ClassPlan";
 import { GradebookGrid } from "./pages/GradebookGrid";
 import { GradebookSetup } from "./pages/GradebookSetup";
 import { ImportGrades } from "./pages/ImportGrades";
@@ -70,6 +71,7 @@ export function App() {
         <Route path="/" element={isStaff ? <Home /> : <FamilyHome />} />
         {isStaff && <Route path="/classes" element={<Classes />} />}
         {isStaff && <Route path="/classes/:classId" element={<ClassDetail />} />}
+        {isStaff && <Route path="/classes/:classId/plan" element={<ClassPlan />} />}
         {isStaff && <Route path="/gradebooks/:gradebookId" element={<GradebookGrid />} />}
         {isStaff && <Route path="/gradebooks/:gradebookId/setup" element={<GradebookSetup />} />}
         {isStaff && <Route path="/gradebooks/:gradebookId/import" element={<ImportGrades />} />}

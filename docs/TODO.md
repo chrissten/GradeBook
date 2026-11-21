@@ -333,7 +333,7 @@ with the student or a parent.
   administrator would.
 - The student page holds only notes today; grades and attendance are still reached through the classes.
 
-### 8. Lesson plans to daily task lists — STARTED 2026-11-20 (calendar built; plans not)
+### 8. Lesson plans to daily task lists — STARTED 2026-11-20 (calendar and plan editor built; the daily task list is not)
 
 Teachers upload lesson plans; students and parents can have them converted into a daily
 task list based on a particular student's class load.
@@ -341,8 +341,8 @@ task list based on a particular student's class load.
   documents), dates per task, and a per-student merge across their classes.
 - Items 1-7 are in. The plan is to build it in layers, starting with the calendar:
   1. **The school calendar — BUILT 2026-11-20** (below).
-  2. A standard lesson-plan format: for each class and each lesson day, what is covered
-     in class, what homework is due, and what students work on at home.
+  2. **A standard lesson-plan format and its editor — BUILT 2026-11-20** (below): for each class
+     and each lesson day, what is covered in class, what is due, and what students work on at home.
   3. The per-student daily task list, merged across a student's classes.
 
 **The calendar (layer 1)**
@@ -395,6 +395,89 @@ calendar".
   calendar" does it in one click; later years are typed in by hand.
 - No print or PDF layout, and no calendar subscription (`.ics`) for families' phones.
 - The Terms (grading periods) are still entered separately, and are not checked against the year.
+
+**The lesson plan editor (layer 2) — BUILT 2026-11-20**
+
+Built from the two plans the school already has in Word (Introductory Physics, Algebra 2), both
+covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
+
+**What the two plans showed** (the basis for the format)
+- Both agree with the calendar: 50 days each, every Mon/Wed/Fri at home and Tue/Thu on campus,
+  the same week numbers, and 8 Dec already noted as closed. The calendar, not the plan, says what
+  kind of day it is.
+- Lines split cleanly by day type. At home: complete, review, read, write, study, prepare. On
+  campus: a topic, an activity, a test, an independent work check, a due line.
+- A piece of work comes round again: assigned at home, then checked or handed in on a later class
+  day with a count "(22 exercises)" that is just the size of the list it was assigned with.
+  Algebra's 21 such counts: 19 agree with their list exactly.
+- Finals week is a per-class exam schedule on a campus day: Physics has no class Tue 15 Dec and
+  its final Thu 17 Dec; Algebra has finals on both.
+- The two plans are laid out differently (Physics: dated headings; Algebra: tables of two weeks
+  with weekday names only), so a Word importer would be two brittle parsers: the editor comes
+  first, and the two plans are loaded by one-off scripts.
+
+**Decisions made** (change them here if the school disagrees)
+- **Editor first**, and a loader for these two plans, not a general Word importer.
+- **Only a calendar lesson day takes a plan**, and the plan never says what kind of day it is.
+- **A piece of work is one thing**, named once per class; its size is counted from the problem
+  list, a check or due line adds up what was assigned, and a line that covers only part says which.
+- **No required verbs.** A line has a kind (class, activity, test, read, review/study, write,
+  prepare, complete, independent work check, due, note) and its text; the label comes from the kind.
+- **Saved sentences are per teacher and copied into a line**, not linked.
+- **Readable by anyone with access to the class; changed only by its teachers and administrators.**
+  Not published or drafted: whatever is saved is what a reader sees.
+- **A plan is not tied to the gradebook yet.** Due dates in the plan and in the gradebook are two
+  separate things (see the questions below).
+
+**Changes**
+- Schema and migration `20261120120000_lesson_plans`: `PlanDay` (per class and date, with the
+  "no class" reason), `PlanItem` (kind, text, scope, notes, work), `PlanWork` (a named piece of
+  work, unique per class), `PlanSnippet` (a teacher's saved sentences), `PlanItemKind`.
+- `api/src/lib/plans.ts` and `plans.test.ts` (12 tests on lines copied from both plans),
+  `lib/planDb.ts`, `lib/calendarDb.ts` (`calendarDays`, what the calendar says over a range),
+  `routes/plans.ts` (registered in `app.ts`).
+- Web: `pages/ClassPlan.tsx` on `/classes/:classId/plan` (a week at a time, a day editor with
+  reorder, saved sentences and a work picker, the class's work sets with sizes and dates, rename),
+  `api/plans.ts`, a "Lesson plan" button on the class page.
+- Loaders: `api/scripts/plans/extract_plan.py` and `api/scripts/load-plan.ts` (see README).
+- Verified on a throwaway Postgres (all migrations, 41 API checks across roles, calendar days,
+  parts and sums, typos, renaming, orphan cleanup, per-class work sets and snippets), by loading
+  both plans (49 days each; re-running leaves the same result; a remote database is refused), and
+  on screen as an administrator (reading a week, editing and saving a day, the typo warning).
+  The scripts that drove those checks are not in the repo.
+
+**What loading the two plans found** (worth fixing in the editor)
+- *Introductory Physics:* every count agrees with its list.
+- *Algebra 2:* three problem-list typos: Wed 11 Nov (R-4 Cumulative: `51, 5, 59`, 55 meant), Fri 11
+  Dec (Lesson 6.3: `29, 21, 33`, 31 meant) and Fri 18 Dec (Summary Exercises: `19, 13, 27`, 23
+  meant). Thu 12 Nov's check says 20 exercises but the list adds up to 24 (so one of them is
+  wrong). The 15 Dec due line says 25 and the list gives 24, which is the 21 typo.
+- The loader makes its best guess at each line: a note written under a group of lines is put on
+  every line of the group (so "Check your answers" lands on one Physics line that also says "no
+  checking at home"), and lab reports are tracked as their writing steps, not as a piece of work.
+  Both are quick to fix by hand.
+
+**Still open**
+- **The daily task list (layer 3):** each student's lines for a date, merged across their classes,
+  and a family and student screen to read the plan. The API already allows a family to read a plan.
+- **Weeks 1-6** (18 Aug - 2 Oct) are in neither document, and neither is the spring semester.
+- **Due dates:** should a due line in the plan create or follow a gradebook assignment's due date?
+  Today they are separate, so a moved date has to be changed in both places.
+- **Editor conveniences:** copy a day or week, drag to reorder, a template for the weekly rhythm (the
+  Algebra plan is almost mechanical), a live count while typing a problem list, a draft/published
+  state, and a Word or PDF export so families get a clean document (the Physics file is 4.7 MB
+  mostly because of embedded fonts).
+- **Several classes at once:** there is no all-classes view of a day yet.
+
+### Questions to take back to the head of school and the teachers (lesson plans)
+
+1. **Weeks 1-6, and the spring semester:** where are those plans, and who writes them?
+2. **Who owns a due date,** the plan or the gradebook? The editor can keep them in step if one is
+   the source.
+3. **Do other teachers' plans look like these two?** The format comes from one teacher's two
+   classes. A plan from another teacher or subject would test it.
+4. **Should families see a plan as soon as it is saved,** or should a week be published when it is
+   ready?
 
 ### Questions to take back to the head of school (calendar)
 
