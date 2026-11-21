@@ -342,6 +342,9 @@ export interface AttendanceRecord {
 
 export interface AttendanceDay {
   date: string;
+  /// The closure or teacher training day, when the school has no classes that day and
+  /// attendance cannot be recorded.
+  noClasses: string | null;
   students: { student: Student; record: AttendanceRecord | null }[];
 }
 
@@ -435,4 +438,45 @@ export interface GradebookReport {
 export interface StudentGradebookReport {
   student: { id: string; displayName: string };
   classes: (GradebookReport & { notGraded: string[] })[];
+}
+
+export type CalendarEntryKind = "CLOSED" | "SPECIAL_EVENT";
+export type CalendarDayType = "CAMPUS" | "HOMESCHOOL" | "CLOSED" | "SPECIAL_EVENT" | "NO_SCHOOL";
+
+export interface CalendarEntry {
+  id: string;
+  kind: CalendarEntryKind;
+  name: string;
+  note: string | null;
+  /// Calendar days, YYYY-MM-DD, inclusive.
+  startDate: string;
+  endDate: string;
+}
+
+export interface CalendarYear {
+  id: string;
+  name: string;
+  firstDay: string;
+  lastDay: string;
+  /// 1 = Monday ... 5 = Friday.
+  campusWeekdays: number[];
+  entries: CalendarEntry[];
+  summary: {
+    campusDays: number;
+    homeschoolDays: number;
+    closedDays: number;
+    specialEvents: number;
+    weeks: number;
+  };
+}
+
+export interface CalendarDay {
+  date: string;
+  /// 0 = Sunday ... 6 = Saturday.
+  weekday: number;
+  type: CalendarDayType;
+  name: string | null;
+  /// The instructional week, counted across the year; null on a weekend or a week
+  /// with no lessons.
+  week: number | null;
 }

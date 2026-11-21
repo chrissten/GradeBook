@@ -114,7 +114,7 @@ export function Attendance() {
             style={{ width: 160 }}
           />
           <button
-            disabled={unrecorded.length === 0}
+            disabled={unrecorded.length === 0 || !!day?.noClasses}
             onClick={() =>
               save(unrecorded.map((r) => ({ studentId: r.student.id, status: "PRESENT" as const })))
             }
@@ -123,6 +123,12 @@ export function Attendance() {
           </button>
         </div>
       </div>
+
+      {day?.noClasses && (
+        <div className="notice warn">
+          No classes on {day.date}: {day.noClasses}. Attendance is not taken that day.
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <div className="card">
@@ -165,6 +171,9 @@ export function Attendance() {
                             className={active ? "" : "secondary"}
                             title={`${o.label}${active ? " (tap again to clear)" : ""}`}
                             aria-pressed={active}
+                            // No classes that day: nothing can be recorded, but a mark made
+                            // before the closure was entered can still be tapped off.
+                            disabled={!!day?.noClasses && !active}
                             onClick={() =>
                               save([{ studentId: student.id, status: active ? null : o.status }])
                             }

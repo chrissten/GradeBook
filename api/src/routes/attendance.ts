@@ -22,6 +22,7 @@ import {
   todayIn,
 } from "../lib/attendance.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
+import { noClassesOn } from "../lib/calendarDb.js";
 
 const statusSchema = z.enum(["PRESENT", "TARDY", "ABSENT", "MIDDAY_ARRIVAL", "MIDDAY_DEPARTURE"]);
 const dayParam = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
@@ -73,12 +74,13 @@ export const attendanceRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["attendance"],
         summary: "The roll for one day",
         description:
-          "Every student the caller takes attendance for, with that day's record or none. Narrow it to one class with `classId`; without it an administrator gets the whole school and a teacher everyone they teach.",
+          "Every student the caller takes attendance for, with that day's record or none. Narrow it to one class with `classId`; without it an administrator gets the whole school and a teacher everyone they teach. `noClasses` names the closure or teacher training day when the school has no classes that day, and attendance cannot be recorded for it.",
         security: [{ bearerAuth: [] }],
         querystring: z.object({ date: dayParam.optional(), classId: z.string().uuid().optional() }),
         response: {
           200: z.object({
             date: z.string(),
+            noClasses: z.string().nullable(),
             students: z.array(
               z.object({
                 student: studentSchema,
@@ -131,6 +133,7 @@ export const attendanceRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return {
         date: day,
+        noClasses: await noClassesOn(caller.schoolId, day),
         students: students.map((student) => {
           const record = byStudent.get(student.id);
           return {
@@ -149,7 +152,7 @@ export const attendanceRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["attendance"],
         summary: "Record attendance for a day",
         description:
-          "One record per student per day. A `status` of null clears that student's record. All of it lands or none of it does. A day that has not happened yet is refused, and a teacher can only record students they teach.",
+          "One record per student per day. A `status` of null clears that student's record. All of it lands or none of it does. A day that has not happened yet is refused, so is a day the school calendar says has no classes (a closure or a teacher training day; clearing a record is still allowed), and a teacher can only record students they teach.",
         security: [{ bearerAuth: [] }],
         body: z.object({
           date: dayParam,
@@ -183,6 +186,15 @@ export const attendanceRoutes: FastifyPluginAsyncZod = async (app) => {
         throw badRequest("Attendance cannot be recorded for a day that has not happened yet");
       }
       const date = parseDay(request.body.date);
+
+      // No classes, no roll. Clearing a record stays possible, so a mark made before the
+      // closure was entered can still be taken back.
+      if (request.body.records.some((r) => r.status !== null)) {
+        const reason = await noClassesOn(caller.schoolId, request.body.date);
+        if (reason) {
+          throw badRequest(`There are no classes on ${request.body.date} (${reason}), so attendance is not taken`);
+        }
+      }
 
       const ids = [...new Set(request.body.records.map((r) => r.studentId))];
       const allowed = await rosterStudentIds(caller);

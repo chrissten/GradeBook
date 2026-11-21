@@ -239,6 +239,49 @@ Five codes, fixed rather than editable (other features will lean on what they me
   history with counts. `wasOnCampus()` in `api/src/lib/attendance.ts` is the question
   missing work will turn on (MWP present vs MWA absent): only A means "not here".
 
+## The school calendar
+
+Duc in Altum is on campus **Tuesday and Thursday**, for every class, and works at home the
+other three weekdays. The **Calendar** tab says which is which for any date, and is what
+lesson plans and homework due dates will be laid against. It is the printed academic
+calendar (the PDF on diaclassical.org) as data.
+
+- A **school year** has a first and last day (the first and last day of classes) and its
+  campus weekdays (Tuesday/Thursday). Every other weekday between the two is a
+  **homeschool day**. This is separate from a **term** (a grading period): the two do not
+  have to line up.
+- **Calendar entries** are what differs from that pattern, each with a name and a date
+  range, and there are two kinds. **Closed**: a holiday, a break or a major Catholic feast
+  (the school closes for them, such as 8 December); no lessons, nothing due. **Teacher
+  training day**: no classes either, and not a holiday. **Closed days are not made up**, and
+  no class meets on any day but the campus days, so nothing moves a lesson to another day.
+- A date resolves to **on campus, homeschool, closed, teacher training day** or **no
+  school** (weekends, and weekdays outside the year). A closure beats a training day, and
+  only applies to weekdays; the narrower of two overlapping entries wins. Weeks are Sunday
+  to Saturday and numbered from 1 across the year, skipping weeks with no lessons, exactly
+  as the "Week" column on the printed calendar.
+- **No classes, no attendance.** The roll refuses to record a status on a closure or a
+  teacher training day (clearing a mark that was made earlier still works), and shows a
+  notice instead. A date the calendar does not cover, such as a school with no year entered
+  yet, is not blocked.
+- **Everyone signed in can read the calendar**, parents and students included; only an
+  **administrator** changes it. "Start from the printed 2026-27 calendar" enters the year,
+  its eight closures and its two teacher training days in one click, and the demo seed does
+  the same. Both training days (13 August, 21 May) fall outside the year: classes run
+  Tuesday 18 August to Thursday 20 May.
+- `api/src/lib/calendar.ts` is all of the logic and touches no database;
+  `calendar.test.ts` replays every one of the 303 date cells of the printed calendar
+  (read off the PDF) and its 33 week numbers against it, and checks the printed totals
+  (64 days on campus, 94 at home).
+- Routes: `GET /calendar/years`, `POST /calendar/years` (or `{ template: "dia-2026-27" }`),
+  `PATCH` and `DELETE /calendar/years/:id`, `POST /calendar/years/:id/entries`,
+  `PATCH` and `DELETE /calendar/entries/:id`, and
+  `GET /calendar/years/:id/days?from=&to=` for what each date is. `GET /attendance` also
+  returns `noClasses` (the closure's name) for a day with no classes.
+- Only 8 December and the training days are named by the school. The other closures'
+  names (Labor Day, Fall Break...) are the usual ones for those dates, since the printed
+  calendar colours them but does not name them: rename any that are wrong.
+
 ## Reports
 
 The **Reports** screen (and a spreadsheet of each) for everyone, scoped to what the

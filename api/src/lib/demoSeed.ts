@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { seedSchoolDefaults } from "./defaults.js";
+import { dia2026YearData } from "./diaCalendar.js";
 
 /// Demo data shaped like the school's real SchoolCues instance, so the two can be
 /// put side by side: the same subjects, the same Quarter 1 dates, five children to
@@ -90,6 +91,10 @@ export async function seedDemoSchool(prisma: PrismaClient) {
       isCurrent: true,
     },
   });
+
+  // The school calendar as printed: Tuesday and Thursday on campus, the rest of the
+  // week at home, with the year's closures and events.
+  await prisma.schoolYear.create({ data: dia2026YearData(school.id) });
 
   const students = await Promise.all(
     (

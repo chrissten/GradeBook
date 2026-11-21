@@ -23,6 +23,7 @@ export function Shell({ children }: { children: ReactNode }) {
       ? [{ to: "/children", label: "Parents View", sub: "Your own children" }]
       : []),
     { to: "/classes", label: "Classes", sub: "Rosters and gradebooks" },
+    { to: "/calendar", label: "Calendar", sub: "Campus and home days" },
     { to: "/attendance", label: "Attendance", sub: "Take the roll" },
     { to: "/reports", label: "Reports", sub: "Grades, missing work" },
     { to: "/pending", label: "Pending", sub: "Waiting on you" },
@@ -49,6 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
       end: true,
     },
     { to: "/reports", label: "Reports", sub: "Grades and missing work" },
+    { to: "/calendar", label: "Calendar", sub: "Campus and home days" },
     { to: "/attendance", label: "Attendance", sub: "Days in and out" },
     { to: "/settings", label: "Settings", sub: "Your account" },
   ];

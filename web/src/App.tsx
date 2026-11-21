@@ -18,6 +18,7 @@ import { Homework } from "./pages/Homework";
 import { Pending } from "./pages/Pending";
 import { Excuses } from "./pages/Excuses";
 import { Attendance } from "./pages/Attendance";
+import { Calendar } from "./pages/Calendar";
 import { Reports } from "./pages/Reports";
 import { FamilyReports } from "./pages/FamilyReports";
 import { FamilyAttendance } from "./pages/FamilyAttendance";
@@ -77,6 +78,7 @@ export function App() {
         )}
         {isStaff && <Route path="/pending" element={<Pending />} />}
         {isStaff && <Route path="/excuses" element={<Excuses />} />}
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/attendance" element={isStaff ? <Attendance /> : <FamilyAttendance />} />
         <Route path="/reports" element={isStaff ? <Reports /> : <FamilyReports />} />
         {isStaff && <Route path="/homework" element={<Homework />} />}

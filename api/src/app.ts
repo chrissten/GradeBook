@@ -21,6 +21,7 @@ import { authPlugin } from "./plugins/auth.js";
 import { assignmentRoutes } from "./routes/assignments.js";
 import { attendanceRoutes } from "./routes/attendance.js";
 import { authRoutes } from "./routes/auth.js";
+import { calendarRoutes } from "./routes/calendar.js";
 import { codeRoutes } from "./routes/codes.js";
 import { excuseRoutes } from "./routes/excuses.js";
 import { familyRoutes } from "./routes/family.js";
@@ -152,6 +153,7 @@ export async function buildApp() {
     await instance.register(studentRoutes);
     await instance.register(sectionRoutes);
     await instance.register(termRoutes);
+    await instance.register(calendarRoutes);
     await instance.register(gradebookRoutes);
     await instance.register(assignmentRoutes);
     await instance.register(scoreRoutes);

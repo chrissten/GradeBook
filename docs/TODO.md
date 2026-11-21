@@ -139,7 +139,9 @@ Midday departure. Docs: README "Attendance".
 - Midday arrival and departure carry no time; the note is the only place to say when.
 - A teacher who is also a parent reaches the staff roll on `/attendance`, not the family
   view (the API serves them both; the screen does not yet).
-- Holidays and non-school days are not modelled: any date can be recorded.
+- Holidays and teacher training days are modelled now (the school calendar, item 8) and the
+  roll refuses them. Homeschool days and weekends can still be recorded: see item 8's
+  "Still open".
 
 ### 3. Class resource embedding — BUILT 2026-11-08
 
@@ -331,13 +333,79 @@ with the student or a parent.
   administrator would.
 - The student page holds only notes today; grades and attendance are still reached through the classes.
 
-### 8. Lower priority: lesson plans to daily task lists
+### 8. Lesson plans to daily task lists — STARTED 2026-11-20 (calendar built; plans not)
 
 Teachers upload lesson plans; students and parents can have them converted into a daily
 task list based on a particular student's class load.
 - Needs a structured lesson-plan format (or an AI extraction step from uploaded
   documents), dates per task, and a per-student merge across their classes.
-- Parked until items 1-7 are in.
+- Items 1-7 are in. The plan is to build it in layers, starting with the calendar:
+  1. **The school calendar — BUILT 2026-11-20** (below).
+  2. A standard lesson-plan format: for each class and each lesson day, what is covered
+     in class, what homework is due, and what students work on at home.
+  3. The per-student daily task list, merged across a student's classes.
+
+**The calendar (layer 1)**
+
+Duc in Altum is on campus Tuesday and Thursday and works at home Monday, Wednesday and
+Friday. Source: the printed 2026-2027 academic calendar PDF. Docs: README "The school
+calendar".
+
+**Decisions made** (answered by the school, 2026-11-20)
+- **Every class meets on the same two days, Tuesday and Thursday**, and closed days are
+  **never made up**. So the calendar has no per-class days, no make-up days and no "moved
+  to home" days; a date's kind depends on the school year alone. (An earlier version had
+  per-class campus days and two more entry kinds; they were taken out as unneeded.)
+- **Closures** are holidays, breaks and major Catholic feasts (8 December, the Immaculate
+  Conception). **Teacher training days** are the two yellow days on the printed calendar:
+  no classes, no lessons, no homework, **no attendance**.
+- **Attendance reads the calendar** for that: a status cannot be recorded on a closure or
+  training day. A date the calendar does not cover is not blocked.
+- **Classes run Tuesday 18 August 2026 to Thursday 20 May 2027.** Both training days fall
+  outside that (13 August, 21 May).
+- **Not tied to terms.** A `Term` is a grading period; the calendar does not read or
+  change it.
+
+**Changes**
+- Schema and migration `20261120000000_school_calendar`: `SchoolYear` (first/last day,
+  `campusWeekdays`, default Tue/Thu), `CalendarEntry` and `CalendarKind` (closed, special
+  event, which the screens call a teacher training day).
+- `api/src/lib/calendar.ts` (the logic, no database), `calendarDb.ts` (reading a year;
+  `noClassesOn`), `diaCalendar.ts` (the printed 2026-27 year as data), `calendar.test.ts`
+  with a fixture of all 303 printed date cells (`fixtures/dia-2026-27-printed.json`) and the
+  33 printed week numbers.
+- `api/src/routes/calendar.ts` (new, registered in `app.ts`); `routes/attendance.ts` refuses
+  a status on a closure or training day and returns `noClasses` on the roll.
+- Web: `pages/Calendar.tsx` on `/calendar` for every role (month grids in the printed
+  colours, closures and training days list, year settings; editing is admin-only),
+  `api/calendar.ts`, a Calendar tab for staff and families, and a notice on the Attendance
+  screen for a day with no classes.
+- The demo seed enters the 2026-27 year.
+- Verified end to end on a throwaway Postgres (all migrations, then API checks on roles,
+  ranges, entries, year edits, delete and the attendance rule), and on screen as an
+  administrator and as a parent. The script is not in the repo.
+
+**Still open**
+- **Attendance on homeschool days.** The roll refuses closures and training days, but
+  homeschool days (Mon/Wed/Fri) and weekends still accept a record. Is attendance taken only
+  on campus days? If so, the roll should refuse the rest.
+- **Nothing else reads the calendar yet** beyond its own screen and attendance: lesson
+  plans (layer 2) are next.
+- The year has to be entered or loaded by an administrator. "Start from the printed 2026-27
+  calendar" does it in one click; later years are typed in by hand.
+- No print or PDF layout, and no calendar subscription (`.ics`) for families' phones.
+- The Terms (grading periods) are still entered separately, and are not checked against the year.
+
+### Questions to take back to the head of school (calendar)
+
+1. **Are the other closures named right?** The printed calendar colours them but does not
+   name them. Entered as Labor Day (7 Sep), Fall Break (28 Sep-2 Oct), Thanksgiving Break
+   (23-27 Nov), Christmas Break (21 Dec-8 Jan), Presidents' Day Break (15-19 Feb), Spring
+   Break (22-31 Mar), Memorial Day (31 May). (8 December is confirmed: the Feast of the
+   Immaculate Conception.)
+2. **Is attendance taken on homeschool days?** See "Still open" above.
+3. **When do the quarters run?** Quarter 1 is entered as 18 Aug-16 Oct in the demo data only;
+   the printed calendar shows no quarter dates.
 
 ## Needs thinking before anyone builds it
 

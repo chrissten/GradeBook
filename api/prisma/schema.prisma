@@ -28,6 +28,7 @@ model School {
   users         User[]
   students      Student[]
   terms         Term[]
+  schoolYears   SchoolYear[]
   sections      CourseSection[]
   gradebooks    Gradebook[]
   gradeCodes    GradeCode[]
@@ -260,6 +261,73 @@ model Term {
 
   @@unique([schoolId, name])
   @@index([schoolId, startDate])
+}
+
+/// What a calendar entry says about the days it covers. A day with no entry is
+/// ordinary: it follows the school year's weekly pattern. Closed days are never made up,
+/// and classes only ever meet on the school's campus days, so there is nothing that
+/// moves a lesson to another day.
+enum CalendarKind {
+  /// The school is closed: a holiday, a break, a major feast. Beats every other kind,
+  /// and only ever applies to weekdays (a weekend is never a school day).
+  CLOSED
+  /// A day with no classes that is not a holiday: a teacher training day. No lesson is
+  /// planned, no homework falls due and no attendance is taken, but it is not counted
+  /// as a closure either, so the printed calendar's two colours stay distinct.
+  SPECIAL_EVENT
+}
+
+/// The school's own calendar for one year: the first and last day, and which
+/// weekdays students are on campus. Every other weekday between them is a
+/// homeschool day, when the work is done at home from the lesson plan.
+///
+/// This is not a grading period. A `Term` says when grades are calculated; a
+/// year says what kind of day each date is, and the two do not have to line up.
+model SchoolYear {
+  id       String @id @default(uuid())
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  /// "2026-2027".
+  name     String
+  firstDay DateTime @db.Date
+  lastDay  DateTime @db.Date
+
+  /// Weekdays students are on campus, as 1 = Monday ... 5 = Friday. Duc in Altum
+  /// meets Tuesday and Thursday, for every class; the other three weekdays are done at
+  /// home.
+  campusWeekdays Int[] @default([2, 4])
+
+  entries CalendarEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, name])
+  @@index([schoolId, firstDay])
+}
+
+/// A stretch of days that differ from the weekly pattern: a closure, an event, a
+/// day moved on or off campus. One day is a range whose end is its start.
+model CalendarEntry {
+  id     String     @id @default(uuid())
+  yearId String
+  year   SchoolYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+
+  kind CalendarKind
+  /// What the school calls it: "Thanksgiving Break". Shown on the calendar.
+  name String
+  note String?
+
+  /// Calendar days, inclusive at both ends. An entry may sit outside the year's
+  /// first and last day (an orientation the week before classes start).
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([yearId, startDate])
 }
 
 /// One class a teacher meets — "Math 7, Period 3". Called a *class* everywhere in
