@@ -511,6 +511,11 @@ table.list th {
   border-bottom: 1px solid var(--border);
 }
 
+/* A column of numbers is right-aligned, and its heading with it. */
+table.list th.num {
+  text-align: right;
+}
+
 table.list td {
   padding: 9px 10px;
   border-bottom: 1px solid var(--border);
