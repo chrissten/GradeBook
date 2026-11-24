@@ -2,6 +2,7 @@ import { NavLink, Link, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useAccess } from "../auth/roles";
+import { Version } from "./Version";
 
 /// The SchoolCues shell — school mark on the left, who you are on the right, a
 /// band of tabs under it — wearing Duc in Altum's own colours and faces.
@@ -110,6 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="sitefoot-inner">
           <span>{user?.schoolName ?? "Duc in Altum Classical Academy"}</span>
           <span>Duc in altum — put out into the deep.</span>
+          <Version />
         </div>
       </footer>
     </div>

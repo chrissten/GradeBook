@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { Field, errorMessage } from "../components/common";
+import { Version } from "../components/Version";
 
 export function SignIn() {
   const { signIn } = useAuth();
@@ -63,6 +64,9 @@ export function SignIn() {
         <button type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        <p className="sub" style={{ marginTop: 18, marginBottom: 0, fontSize: "0.75rem", textAlign: "center" }}>
+          <Version />
+        </p>
       </form>
     </div>
   );

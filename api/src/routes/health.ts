@@ -10,7 +10,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["system"],
         summary: "Liveness and database check",
         response: {
-          200: z.object({ status: z.literal("ok"), database: z.boolean() }),
+          200: z.object({ status: z.literal("ok"), database: z.boolean(), version: z.string() }),
         },
       },
     },
@@ -21,7 +21,11 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
       } catch {
         database = false;
       }
-      return { status: "ok" as const, database };
+      return { status: "ok" as const, database, version: VERSION };
     },
   );
 };
+
+/// The commit this server is running, as Railway names it ("dev" off Railway). The web
+/// footer shows the same, from its own build, so the two can be compared.
+const VERSION = process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
