@@ -3,6 +3,10 @@
 Ideas and known gaps, not commitments. Add to the top; move a line to the README
 once it is built.
 
+Who asked for each feature, and whether they have signed it off, is recorded in
+[`CHANGELOG.md`](../CHANGELOG.md). When a wishlist item below changes status, update
+that file too.
+
 ## Head of school wishlist (received 2026-11-07)
 
 Eight areas, written up as the head of school sent them. **When an item is worked on,
@@ -139,9 +143,13 @@ Midday departure. Docs: README "Attendance".
 - Midday arrival and departure carry no time; the note is the only place to say when.
 - A teacher who is also a parent reaches the staff roll on `/attendance`, not the family
   view (the API serves them both; the screen does not yet).
-- Holidays and teacher training days are modelled now (the school calendar, item 8) and the
-  roll refuses them. Homeschool days and weekends can still be recorded: see item 8's
-  "Still open".
+- Attendance is **taken on campus days only** (decided 2026-11-24 on the project owner's
+  judgment, not yet confirmed with the head of school; built the same day): the
+  roll refuses closures, teacher training days, homeschool days (Mon/Wed/Fri) and weekends
+  inside the school year. `noAttendanceReason` in `calendar.ts`, `noAttendanceOn` in
+  `calendarDb.ts`; `GET /attendance` returns `noAttendance` (was `noClasses`). Records already
+  saved on a homeschool day stay, can be cleared, and still show in a family's history. A date
+  the calendar does not cover (no year entered, a weekday outside the year) is not blocked.
 
 ### 3. Class resource embedding — BUILT 2026-11-08
 
@@ -247,7 +255,8 @@ sleeping in class").
 **Still open**
 - Online only: a tap with no signal is refused and reverted with a message, not queued.
 - Remarks are the mark's comment, so parents of a published gradebook see them (including
-  the "sleeping in class" style ones). Say if remarks should stay staff-only.
+  the "sleeping in class" style ones). **Decided 2026-11-24 on the project owner's judgment
+  (not yet confirmed with the head of school): that is intended, parents should see them.** Nothing to change; teachers should know their remarks are read by families.
 - A class with no Participation category must be set up on the website first.
 - Android only, debug-signed APK; no iPhone build, no auto-update.
 - Comments are not reordered in the app (list order is creation order).
@@ -386,9 +395,8 @@ calendar".
   administrator and as a parent. The script is not in the repo.
 
 **Still open**
-- **Attendance on homeschool days.** The roll refuses closures and training days, but
-  homeschool days (Mon/Wed/Fri) and weekends still accept a record. Is attendance taken only
-  on campus days? If so, the roll should refuse the rest.
+- ~~Attendance on homeschool days.~~ Decided 2026-11-24 (owner's judgment): not taken. The roll now refuses
+  homeschool days and weekends as well as closures and training days (see item 2).
 - **Nothing else reads the calendar yet** beyond its own screen and attendance: lesson
   plans (layer 2) are next.
 - The year has to be entered or loaded by an administrator. "Start from the printed 2026-27
@@ -547,8 +555,7 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
    (23-27 Nov), Christmas Break (21 Dec-8 Jan), Presidents' Day Break (15-19 Feb), Spring
    Break (22-31 Mar), Memorial Day (31 May). (8 December is confirmed: the Feast of the
    Immaculate Conception.)
-2. **Is attendance taken on homeschool days?** See "Still open" above.
-3. **When do the quarters run?** Quarter 1 is entered as 18 Aug-16 Oct in the demo data only;
+2. **When do the quarters run?** Quarter 1 is entered as 18 Aug-16 Oct in the demo data only;
    the printed calendar shows no quarter dates.
 
 ## Needs thinking before anyone builds it

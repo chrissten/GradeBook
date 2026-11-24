@@ -24,6 +24,7 @@ target the same endpoints with the same auth.
 ```
 api/    Fastify + TypeScript + Prisma API (the only thing that touches the database)
 web/    React + Vite SPA, talking to that API over HTTP like a mobile app would
+CHANGELOG.md  who asked for what, whether it is built, and whether they signed it off
 docs/   SchoolCues reference notes, TODO.md — the feature to-do list, SSO.md —
         how another school app signs people in with their gradebook account, and
         LOGINS.md — the accounts that exist and how to manage them
@@ -224,6 +225,8 @@ Five codes, fixed rather than editable (other features will lean on what they me
 | **MDA** | Midday arrival     | yes |
 | **MDD** | Midday departure   | yes |
 
+- **Taken on campus days only** (Tuesday and Thursday): not on homeschool days, closures,
+  training days or weekends (see "The school calendar").
 - **One record per student per school day**, not per class: a midday arrival or
   departure is a fact about the child's day. Each record can carry a note.
 - **Teachers** take the roll on the **Attendance** screen for any student they teach
@@ -260,10 +263,11 @@ calendar (the PDF on diaclassical.org) as data.
   only applies to weekdays; the narrower of two overlapping entries wins. Weeks are Sunday
   to Saturday and numbered from 1 across the year, skipping weeks with no lessons, exactly
   as the "Week" column on the printed calendar.
-- **No classes, no attendance.** The roll refuses to record a status on a closure or a
-  teacher training day (clearing a mark that was made earlier still works), and shows a
-  notice instead. A date the calendar does not cover, such as a school with no year entered
-  yet, is not blocked.
+- **Attendance is taken on campus days only.** The roll refuses to record a status on a
+  closure, a teacher training day, a homeschool day (Monday, Wednesday, Friday) or a weekend
+  inside the year (clearing a mark that was made earlier still works), and shows a notice
+  instead. A date the calendar does not cover, such as a school with no year entered yet or
+  a weekday outside the year, is not blocked.
 - **Everyone signed in can read the calendar**, parents and students included; only an
   **administrator** changes it. "Start from the printed 2026-27 calendar" enters the year,
   its eight closures and its two teacher training days in one click, and the demo seed does
@@ -277,7 +281,8 @@ calendar (the PDF on diaclassical.org) as data.
   `PATCH` and `DELETE /calendar/years/:id`, `POST /calendar/years/:id/entries`,
   `PATCH` and `DELETE /calendar/entries/:id`, and
   `GET /calendar/years/:id/days?from=&to=` for what each date is. `GET /attendance` also
-  returns `noClasses` (the closure's name) for a day with no classes.
+  returns `noAttendance` (the closure's name, "Homeschool day" or "Weekend") for a day
+  when attendance is not taken.
 - Only 8 December and the training days are named by the school. The other closures'
   names (Labor Day, Fall Break...) are the usual ones for those dates, since the printed
   calendar colours them but does not name them: rename any that are wrong.

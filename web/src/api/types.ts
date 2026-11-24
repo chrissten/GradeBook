@@ -342,9 +342,9 @@ export interface AttendanceRecord {
 
 export interface AttendanceDay {
   date: string;
-  /// The closure or teacher training day, when the school has no classes that day and
-  /// attendance cannot be recorded.
-  noClasses: string | null;
+  /// Why attendance is not taken that day (a closure or teacher training day by name, a
+  /// homeschool day, or a weekend). Attendance is taken on campus days only.
+  noAttendance: string | null;
   students: { student: Student; record: AttendanceRecord | null }[];
 }
 

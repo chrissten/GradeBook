@@ -8,6 +8,7 @@ import {
   daysBetween,
   dayInfo,
   instructionalWeeks,
+  noAttendanceReason,
   noClassesReason,
   normalizeWeekdays,
   summarizeYear,
@@ -146,6 +147,25 @@ test("no classes means a closure or a training day, and nothing else", () => {
   // Weekends and dates the calendar does not cover are not its business.
   assert.equal(noClassesReason(DIA_2026_27, "2026-12-26"), null);
   assert.equal(noClassesReason(DIA_2026_27, "2030-01-01"), null);
+});
+
+test("attendance is taken on campus days only", () => {
+  // Campus days (Tuesday, Thursday): taken.
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-08-18"), null);
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-11-19"), null);
+  // Homeschool days (Monday, Wednesday, Friday): not taken.
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-08-19"), "Homeschool day");
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-11-16"), "Homeschool day");
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-11-20"), "Homeschool day");
+  // Closures and training days keep their names; weekends inside the year are weekends.
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-11-24"), "Thanksgiving Break");
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-08-13"), "Teacher training day");
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-12-26"), "Weekend");
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-11-21"), "Weekend");
+  // Outside the year, and a date no year covers: the calendar has no opinion.
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-08-17"), null);
+  assert.equal(noAttendanceReason(DIA_2026_27, "2026-08-15"), null);
+  assert.equal(noAttendanceReason(DIA_2026_27, "2030-01-01"), null);
 });
 
 test("daysBetween lists each day in order, ends included", () => {

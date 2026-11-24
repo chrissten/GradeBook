@@ -4,7 +4,7 @@ import { formatDay, parseDay } from "./attendance.js";
 import {
   addDays,
   daysBetween,
-  noClassesReason,
+  noAttendanceReason,
   weekdayOf,
   type DayInfo,
   type EntryKind,
@@ -26,11 +26,11 @@ export function toYearData(year: SchoolYear & { entries: CalendarEntry[] }): Yea
   };
 }
 
-/// Why the school has no classes on `day` (YYYY-MM-DD): the name of the closure or teacher
-/// training day that covers it. Null on an ordinary day, and when the calendar has nothing
-/// to say — no school year entered for that date, or a weekend — so a school that has not
-/// set its calendar up is not blocked by it.
-export async function noClassesOn(schoolId: string, day: string): Promise<string | null> {
+/// Why attendance is not taken on `day` (YYYY-MM-DD): the name of the closure or teacher
+/// training day that covers it, or "Homeschool day" or "Weekend". Null on a campus day, and
+/// when the calendar has nothing to say — no school year entered for that date — so a
+/// school that has not set its calendar up is not blocked by it.
+export async function noAttendanceOn(schoolId: string, day: string): Promise<string | null> {
   const date = parseDay(day);
   const years = await prisma.schoolYear.findMany({
     where: {
@@ -43,7 +43,7 @@ export async function noClassesOn(schoolId: string, day: string): Promise<string
     include: { entries: true },
   });
   for (const year of years) {
-    const reason = noClassesReason(toYearData(year), day);
+    const reason = noAttendanceReason(toYearData(year), day);
     if (reason) return reason;
   }
   return null;

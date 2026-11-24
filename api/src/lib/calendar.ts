@@ -232,8 +232,20 @@ export function checkEntry(
 /// Why there are no classes on `day`, when the calendar says so outright: the name of the
 /// closure or training day. Null for an ordinary day, and for a day the calendar simply
 /// does not cover — a weekend, or a date outside any year — which it has no opinion on.
-/// Attendance is not taken on a day with a reason.
 export function noClassesReason(year: YearData, day: string): string | null {
   const { type, name } = dayInfo(year, day);
   return type === "CLOSED" || type === "SPECIAL_EVENT" ? (name ?? "No classes") : null;
+}
+
+/// Why attendance is not taken on `day`, or null when it is. Attendance is taken only on
+/// a campus day: not on a closure or training day, not on a homeschool day, and not on a
+/// weekend inside the school year. A weekday outside the year, or a date no year covers,
+/// gets no answer here (null), so a school that has not entered its calendar is not blocked.
+export function noAttendanceReason(year: YearData, day: string): string | null {
+  const closed = noClassesReason(year, day);
+  if (closed) return closed;
+  const { type } = dayInfo(year, day);
+  if (type === "HOMESCHOOL") return "Homeschool day";
+  if (type === "NO_SCHOOL" && day >= year.firstDay && day <= year.lastDay) return "Weekend";
+  return null;
 }
