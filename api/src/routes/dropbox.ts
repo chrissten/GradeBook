@@ -25,6 +25,7 @@ import {
   tooManySubmissions,
 } from "../lib/dropbox.js";
 import { prisma } from "../lib/prisma.js";
+import { FAMILY_VISIBLE_ASSIGNMENT } from "../lib/visibility.js";
 import { recipientsForTeachers } from "../lib/addresses.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -129,7 +130,7 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
             where: { isTemplate: false },
             select: {
               assignments: {
-                where: { status: "PUBLISHED" },
+                where: FAMILY_VISIBLE_ASSIGNMENT,
                 select: { id: true, name: true, dueOn: true, createdAt: true },
               },
             },
@@ -301,7 +302,7 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
         picked = await prisma.assignment.findFirst({
           where: {
             id: parsed.data.assignmentId,
-            status: "PUBLISHED",
+            ...FAMILY_VISIBLE_ASSIGNMENT,
             gradebook: { sectionId: section.id, isTemplate: false },
           },
           select: { id: true, name: true },

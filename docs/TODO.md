@@ -537,6 +537,40 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   The Word export is built, see below; a PDF is Word's "Save as PDF".)
 - **Several classes at once:** there is no all-classes view of a day yet.
 
+**The family and student plan screen, and tying assignments to the plan's publication (built 2026-11-24, asked for by Chris Stehno)**
+- Asked: "tie the gradebook publish to the plan", then a family screen that remembers what parents
+  can see and what only admins and teachers can see, with a student view that shows a student their
+  own classes and assignments and not their siblings'. Clarified: a parent can have several
+  children; a teacher who is also a parent sees all their students as a teacher in the classes they
+  teach and the **parent view in every other class** (parents can teach their own children).
+- **Tie:** `Assignment.hiddenByPlan` (migration `20261124200000_assignment_hidden_by_plan`), set by the
+  plan sync from whether the week of the assignment's first plan day is published (`withHidden`,
+  `showsFrom` in `planGradebook.ts`), refreshed when a week is published or withdrawn, and filtered in
+  one definition, `lib/visibility.ts` (`FAMILY_VISIBLE_ASSIGNMENT`), used by the family grid, class
+  page and assignment list, the missing-work alerts, the special-marks report (family callers only)
+  and the homework dropbox. A work that leaves the plan but holds marks becomes an ordinary assignment
+  and is no longer held back.
+- **A rule I had wrong, now fixed:** draft visibility in the plan routes followed the *role* (any teacher
+  saw drafts), so a teacher who is only a parent in a class would have seen another teacher's draft.
+  It now follows the class (`worksOnSection`: an administrator, or one of the class's teachers).
+- **API:** `GET /family/children` (the children this account may see: a student gets only themselves, a
+  parent their own) and `GET /family/students/:id/plan?from=&to=` (at most nine weeks; refused for a
+  child not linked to the account; each class's plan with drafts emptied unless the caller works on
+  that class, in which case `canSeeDrafts` is true and drafts are marked).
+- **Web:** `pages/FamilyPlan.tsx` on `/family/plan` (a **Lesson plans** tab for parents and students; a
+  button on the Parents View; a child picker only when there is more than one; draft chip for a
+  teacher-parent; unpublished classes named once per day), and `components/DayTypeChip.tsx`, shared
+  with the teacher's plan page.
+- **Verified:** 3 new unit tests for the hold-back rule and a local run of 48 API checks (plus one of my
+  own assertions that assumed the wrong term, not a defect) as an
+  administrator, a teacher, a parent of two, a student with a brother, and a teacher who is a parent
+  (no sibling or other family's child readable by any of them; drafts hidden from families and from a
+  teacher-parent outside her own class; publish and withdraw move the assignments in the list, class
+  page and grid together), and on screen as the student, the parent and the teacher-parent.
+- **Not built:** a per-student merged "to do today" list across classes (the screen is per day, grouped
+  by class); notifying a family when a week is published; the family plan in the phone app; showing
+  families the gradebook assignment behind a line.
+
 **Publishing a plan (built 2026-11-24, decided by Chris Stehno)**
 - Decisions (his): **families do not see a plan until it is published**; **administrators can see
   proposed plans before publishing**. Mine, to confirm: publishing is **per week** (a week is what
@@ -561,7 +595,7 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   withdraw, edits live, bulk publish, the waiting list), and on screen as an administrator.
 - **Everything is a draft in production today** (nothing has been published), and no family screen
   exists, so nothing changes for families yet.
-- **Not built:** a family or student screen; a "changed since published" marker; publishing only
+- **Not built:** a "changed since published" marker; publishing only
   by an administrator (a setting if wanted); notifying families when a week is published. **Gaps
   worth knowing:** assignments a gradebook that follows the plan makes from an unpublished plan are
   governed by that gradebook's own publish switch, not by the plan's, so a published gradebook can
@@ -628,7 +662,8 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   final, moves and renames following the plan, points kept, hand-made items left alone, deletion
   refused, unmarked removed and marked kept, spring split, turning it on later, roles, access).
 - **Not built:** a plan-made assignment is created PUBLISHED, so a family sees an empty cell for
-  work not yet due; a draft-until-due option. No per-category "drop lowest" default. The
+  work not yet due (**now fixed for plan-made assignments**: see "The family and student plan screen"
+  below). No per-category "drop lowest" default. The
   Quarter 1 gradebooks of other classes are untouched. A test that is renamed in the plan is a
   new assignment (its key is its name), so grade it before renaming. Marks on a test whose line
   moves day are kept (the key is the name, not the date).

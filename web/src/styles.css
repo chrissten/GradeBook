@@ -1158,6 +1158,10 @@ table.cal td.cal-today {
   font-size: 1.05rem;
 }
 
+.plan-class {
+  margin-top: 12px;
+}
+
 ul.plan-lines {
   list-style: none;
   margin: 12px 0 0;

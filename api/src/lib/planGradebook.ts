@@ -1,6 +1,7 @@
 import type { PlanRole } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { formatDay, parseDay } from "./attendance.js";
+import { weekStart } from "./calendar.js";
 import { listWork } from "./planDb.js";
 
 /* The lesson plan feeding the gradebook.
@@ -25,6 +26,9 @@ export interface GradeItem {
   assignedOn: string | null;
   dueOn: string | null;
   role: PlanRole;
+  /// Held back from families because the plan week that first shows it is a draft. Filled in by
+  /// the sync (`withHidden`); the plan alone does not know which weeks are published.
+  hidden?: boolean;
 }
 
 export interface PlanWorkInput {
@@ -72,6 +76,19 @@ export function gradeItems(input: { work: PlanWorkInput[]; tests: PlanTestInput[
   return [...items, ...tests.values()];
 }
 
+/// The first day the plan shows an item: when it is assigned, or when it is due if that is earlier
+/// or the only day. Its week being published is what lets a family see the assignment.
+export const showsFrom = (item: GradeItem) =>
+  [item.assignedOn, item.dueOn].filter((d): d is string => !!d).sort()[0] ?? null;
+
+/// Each item marked hidden unless its first week is among the published ones.
+export function withHidden(items: GradeItem[], publishedWeeks: Set<string>): GradeItem[] {
+  return items.map((item) => {
+    const first = showsFrom(item);
+    return { ...item, hidden: !first || !publishedWeeks.has(weekStart(first)) };
+  });
+}
+
 /// The day an item belongs to for choosing a term: when it is due, else when it is assigned.
 export const itemDay = (item: GradeItem) => item.dueOn ?? item.assignedOn;
 
@@ -81,12 +98,13 @@ export interface ExistingAssignment {
   name: string;
   assignedOn: string | null;
   dueOn: string | null;
+  hidden: boolean;
   marks: number;
 }
 
 export interface Reconciled {
   create: GradeItem[];
-  update: { id: string; name: string; assignedOn: string | null; dueOn: string | null }[];
+  update: { id: string; name: string; assignedOn: string | null; dueOn: string | null; hidden: boolean }[];
   /// Gone from the plan with nothing marked: deleted.
   remove: string[];
   /// Gone from the plan but marked: kept as an ordinary assignment, so no mark is lost.
@@ -103,8 +121,19 @@ export function reconcile(desired: GradeItem[], existing: ExistingAssignment[]):
     const found = have.get(item.key);
     if (!found) {
       result.create.push(item);
-    } else if (found.name !== item.name || found.assignedOn !== item.assignedOn || found.dueOn !== item.dueOn) {
-      result.update.push({ id: found.id, name: item.name, assignedOn: item.assignedOn, dueOn: item.dueOn });
+    } else if (
+      found.name !== item.name ||
+      found.assignedOn !== item.assignedOn ||
+      found.dueOn !== item.dueOn ||
+      found.hidden !== (item.hidden ?? false)
+    ) {
+      result.update.push({
+        id: found.id,
+        name: item.name,
+        assignedOn: item.assignedOn,
+        dueOn: item.dueOn,
+        hidden: item.hidden ?? false,
+      });
     }
   }
   for (const found of existing) {
@@ -161,10 +190,16 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
       select: { text: true, day: { select: { date: true } } },
     }),
   ]);
-  const everything = gradeItems({
-    work: work.map((w) => ({ id: w.id, title: w.title, assignedOn: w.assignedOn, dueOn: w.dueOn })),
-    tests: testLines.map((t) => ({ date: formatDay(t.day.date), text: t.text })),
-  });
+  const published = new Set(
+    (await prisma.planWeek.findMany({ where: { sectionId }, select: { weekStart: true } })).map((w) => formatDay(w.weekStart)),
+  );
+  const everything = withHidden(
+    gradeItems({
+      work: work.map((w) => ({ id: w.id, title: w.title, assignedOn: w.assignedOn, dueOn: w.dueOn })),
+      tests: testLines.map((t) => ({ date: formatDay(t.day.date), text: t.text })),
+    }),
+    published,
+  );
 
   for (const book of books) {
     const from = book.term ? formatDay(book.term.startDate) : null;
@@ -176,7 +211,15 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
 
     const existing = await prisma.assignment.findMany({
       where: { gradebookId: book.id, planKey: { not: null } },
-      select: { id: true, planKey: true, name: true, assignedOn: true, dueOn: true, _count: { select: { scores: true } } },
+      select: {
+        id: true,
+        planKey: true,
+        name: true,
+        assignedOn: true,
+        dueOn: true,
+        hiddenByPlan: true,
+        _count: { select: { scores: true } },
+      },
     });
     const change = reconcile(
       desired,
@@ -186,6 +229,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
         name: e.name,
         assignedOn: e.assignedOn ? formatDay(e.assignedOn) : null,
         dueOn: e.dueOn ? formatDay(e.dueOn) : null,
+        hidden: e.hiddenByPlan,
         marks: e._count.scores,
       })),
     );
@@ -203,6 +247,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
             assignedOn: toDate(item.assignedOn),
             dueOn: toDate(item.dueOn),
             status: "PUBLISHED",
+            hiddenByPlan: item.hidden ?? false,
             planKey: item.key,
             position: position++,
           },
@@ -211,12 +256,16 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
       for (const u of change.update) {
         await tx.assignment.update({
           where: { id: u.id },
-          data: { name: u.name, assignedOn: toDate(u.assignedOn), dueOn: toDate(u.dueOn) },
+          data: { name: u.name, assignedOn: toDate(u.assignedOn), dueOn: toDate(u.dueOn), hiddenByPlan: u.hidden },
         });
       }
       if (change.remove.length > 0) await tx.assignment.deleteMany({ where: { id: { in: change.remove } } });
       if (change.unlink.length > 0) {
-        await tx.assignment.updateMany({ where: { id: { in: change.unlink } }, data: { planKey: null } });
+        // It becomes an ordinary assignment, which the plan no longer holds back.
+        await tx.assignment.updateMany({
+          where: { id: { in: change.unlink } },
+          data: { planKey: null, hiddenByPlan: false },
+        });
       }
     });
 

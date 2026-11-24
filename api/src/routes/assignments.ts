@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "../lib/prisma.js";
+import { FAMILY_VISIBLE_ASSIGNMENT } from "../lib/visibility.js";
 import { errorSchema, idParam } from "../lib/http.js";
 import { serializeAssignment } from "../lib/serialize.js";
 import { isAdmin, requireGradebook } from "../lib/access.js";
@@ -79,7 +80,7 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
           gradebookId: gradebook.id,
           categoryId: request.query.categoryId,
           // A draft is the teacher thinking out loud; families never see it.
-          status: isFamily ? "PUBLISHED" : undefined,
+          ...(isFamily ? FAMILY_VISIBLE_ASSIGNMENT : {}),
         },
         include: { _count: { select: { scores: true } } },
         orderBy: [{ dueOn: "asc" }, { position: "asc" }, { createdAt: "asc" }],

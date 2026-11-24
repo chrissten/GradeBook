@@ -8,6 +8,9 @@ Introductory Physics), then other teachers' plans, then future years.
 This is a **conversation and drafting space**. Nothing you do here touches the school's live
 gradebook.
 
+**Drafting spring 2026-27?** Read [`SPRING.md`](SPRING.md) first: the spring weeks and breaks, where each
+fall plan left off, and what to ask Chris before drafting.
+
 ## Ground rules
 
 - **Stay offline.** Do not run `railway`, `ssh`, `curl`, the browser, or any command that reaches the
@@ -100,7 +103,8 @@ this in mind:
 4. Quizzes and participation: planned in the plan file, or only in the gradebook?
 5. Copying a plan forward: week and weekday numbers shift when breaks fall differently, so which of
    "same week number" and "same position relative to the breaks" should carry?
-6. Gradebook items created as soon as work is planned show to families (once the gradebook is
-   published) as empty cells before they are due; is a draft-until-due setting wanted?
+6. ~~Gradebook items show to families before they are due.~~ **Fixed:** a plan-made assignment stays hidden
+   from families until the plan week that first shows it is published. (Whether to also hold work back
+   until its *due* day is still open.)
 
 Be direct, keep answers short, and prefer a concrete draft to a list of options.

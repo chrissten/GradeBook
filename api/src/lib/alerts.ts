@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
+import { FAMILY_VISIBLE_ASSIGNMENT } from "./visibility.js";
 import { env } from "../env.js";
 import { digestHtml, sendMail } from "./mailer.js";
 import { recipientsFor } from "./addresses.js";
@@ -89,7 +90,7 @@ export async function sendMarkAlerts(log: FastifyBaseLogger, scoreIds: string[])
     where: {
       id: { in: scoreIds },
       code: { code: { in: [...SPECIAL_CODES] } },
-      assignment: { status: "PUBLISHED", gradebook: { publishGrades: true, isTemplate: false } },
+      assignment: { ...FAMILY_VISIBLE_ASSIGNMENT, gradebook: { publishGrades: true, isTemplate: false } },
     },
     include: {
       code: true,

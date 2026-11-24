@@ -98,7 +98,7 @@ export async function findSpecialMarks(
   const scores = await prisma.score.findMany({
     where: {
       code: { schoolId: caller.schoolId, code: { in: codes } },
-      assignment: { status: "PUBLISHED", gradebook: gradebookScope },
+      assignment: { status: "PUBLISHED", ...(isFamily(caller) ? { hiddenByPlan: false } : {}), gradebook: gradebookScope },
       student: { isActive: true },
       ...(studentScope ? { studentId: { in: studentScope } } : {}),
     },

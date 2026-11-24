@@ -755,6 +755,11 @@ model Assignment {
   /// owns its name and dates and keeps it up to date. Null on everything typed by hand.
   planKey String?
 
+  /// True while the lesson-plan week that first shows this assignment is still a draft, so a
+  /// family cannot see it before the plan it came from is published. Kept by the plan sync and
+  /// only ever set on an assignment the plan made. See lib/visibility.ts.
+  hiddenByPlan Boolean @default(false)
+
   /// The assignment this one was copied from, when it came from a template or
   /// another gradebook.
   copiedFromId String?

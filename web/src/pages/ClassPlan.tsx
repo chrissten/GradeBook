@@ -23,6 +23,7 @@ import type {
   SchoolClass,
 } from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+import { typeChip } from "../components/DayTypeChip";
 
 /// A class's lesson plan, a week at a time, laid against the school calendar: the calendar
 /// says whether a date is on campus, at home or closed, and the plan says what the class does
@@ -280,21 +281,6 @@ export function ClassPlan() {
 }
 
 /* --- One day, as read ------------------------------------------------------- */
-
-function typeChip(day: PlanDay) {
-  switch (day.type) {
-    case "CAMPUS":
-      return <span className="chip cal-chip cal-campus">On campus</span>;
-    case "HOMESCHOOL":
-      return <span className="chip cal-chip cal-home">At home</span>;
-    case "CLOSED":
-      return <span className="chip cal-chip cal-closed">Closed{day.name ? `: ${day.name}` : ""}</span>;
-    case "SPECIAL_EVENT":
-      return <span className="chip cal-chip cal-event">{day.name ?? "Teacher training day"}</span>;
-    default:
-      return <span className="chip cal-chip cal-none">No school</span>;
-  }
-}
 
 const isLesson = (day: PlanDay) => day.type === "CAMPUS" || day.type === "HOMESCHOOL";
 

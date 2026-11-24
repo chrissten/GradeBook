@@ -10,6 +10,7 @@ Nothing here needs the app running, a database, or the network.
 
 | | |
 | --- | --- |
+| [`SPRING.md`](SPRING.md) | **Start here for the spring semester**: what to draft, the spring weeks and breaks, where each fall plan left off, what to decide first, and a message to paste to begin. |
 | [`CLAUDE.md`](CLAUDE.md) | The brief for an assistant: who the school is, the calendar, the file format, how the school's plans read, how plans feed the gradebook, the open questions. Loaded automatically when a Claude Code session starts in this folder. |
 | [`conventions.md`](conventions.md) | How the three fall plans (Algebra II, Geometry, Physics) are laid out, week by week, with the numbers. The thing to imitate, or to argue with. |
 | [`calendar-2026-27.json`](calendar-2026-27.json) | The school year week by week: which days are on campus, at home or closed, and each week's number. |

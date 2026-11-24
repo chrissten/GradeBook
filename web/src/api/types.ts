@@ -545,6 +545,21 @@ export interface PlanWorkLine {
   warnings: string[];
 }
 
+/// One class's plan for a child, as that child's family may read it.
+export interface FamilyPlanClass {
+  classId: string;
+  className: string;
+  teacherNames: string[];
+  /// True when the reader also teaches the class (or is an administrator), so drafts are included.
+  canSeeDrafts: boolean;
+  days: PlanDay[];
+}
+
+export interface FamilyPlanResponse {
+  student: Student;
+  classes: FamilyPlanClass[];
+}
+
 /// A class whose plan has weeks families cannot see yet.
 export interface PlanAwaiting {
   classId: string;

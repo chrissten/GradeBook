@@ -1,4 +1,5 @@
 import { prisma } from "./prisma.js";
+import { FAMILY_VISIBLE_ASSIGNMENT } from "./visibility.js";
 import { calculateStudentGrade, type StudentGrade } from "./grades.js";
 import {
   serializeAssignment,
@@ -33,7 +34,7 @@ export async function loadGrid(options: GridOptions) {
     prisma.assignment.findMany({
       where: {
         gradebookId,
-        status: publishedOnly ? "PUBLISHED" : { in: ["DRAFT", "PUBLISHED"] },
+        ...(publishedOnly ? FAMILY_VISIBLE_ASSIGNMENT : { status: { in: ["DRAFT", "PUBLISHED"] as const } }),
       },
       include: {
         _count: { select: { scores: true, homework: { where: { completedAt: null } } } },

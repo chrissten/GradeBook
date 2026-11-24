@@ -28,6 +28,7 @@ import { StudentProfile } from "./pages/StudentProfile";
 import { Settings } from "./pages/Settings";
 import { People } from "./pages/People";
 import { FamilyHome } from "./pages/FamilyHome";
+import { FamilyPlan } from "./pages/FamilyPlan";
 import { FamilyClassDetail } from "./pages/FamilyClassDetail";
 
 export function App() {
@@ -89,6 +90,7 @@ export function App() {
         {/* A teacher with children of their own at the school gets the family
             view too, on its own path so their staff home stays where it was. */}
         {isStaff && hasChildren && <Route path="/children" element={<FamilyHome />} />}
+        {hasChildren && <Route path="/family/plan" element={<FamilyPlan />} />}
         {hasChildren && (
           <Route
             path="/students/:studentId/gradebooks/:gradebookId"

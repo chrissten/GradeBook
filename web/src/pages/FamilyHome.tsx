@@ -34,6 +34,11 @@ export function FamilyHome() {
                 : "For your child"}
           </h1>
         </div>
+        <div className="row wrap">
+          <Link className="btn secondary" to="/family/plan">
+            Lesson plans
+          </Link>
+        </div>
       </div>
 
       {students.length === 0 && (

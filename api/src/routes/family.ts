@@ -4,9 +4,14 @@ import { prisma } from "../lib/prisma.js";
 import { errorSchema, idParam } from "../lib/http.js";
 import { gradeSchema, studentSchema } from "../lib/schemas.js";
 import { serializeStudent } from "../lib/serialize.js";
-import { studentIdsForFamily } from "../lib/access.js";
+import { studentIdsForFamily, worksOnSection } from "../lib/access.js";
 import { loadGrid } from "../lib/grid.js";
-import { forbidden } from "../lib/errors.js";
+import { badRequest, forbidden } from "../lib/errors.js";
+import { addDays } from "../lib/calendar.js";
+import { parseDay } from "../lib/attendance.js";
+import { loadPlan } from "../lib/planDb.js";
+import { forFamilies, publishedWeekStarts, withPublication } from "../lib/planPublication.js";
+import { planDaySchema } from "./plans.js";
 
 /// What a parent or a student sees. Everything here is read-only and filtered
 /// twice over: to the children this account is entitled to, and to the
@@ -99,6 +104,101 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       return { students: out };
+    },
+  );
+
+  app.get(
+    "/family/children",
+    {
+      schema: {
+        tags: ["family"],
+        summary: "Just the children this account may see",
+        description: "A student login gets exactly one: themselves. A parent gets their own children and nobody else's.",
+        security: [{ bearerAuth: [] }],
+        response: { 200: z.object({ students: z.array(studentSchema) }), 403: errorSchema },
+      },
+    },
+    async (request) => {
+      const studentIds = await studentIdsForFamily(request.caller);
+      if (studentIds.length === 0) throw forbidden("No students are linked to this account");
+      const students = await prisma.student.findMany({
+        where: { id: { in: studentIds }, schoolId: request.caller.schoolId },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      });
+      return { students: students.map(serializeStudent) };
+    },
+  );
+
+  app.get(
+    "/family/students/:id/plan",
+    {
+      schema: {
+        tags: ["family"],
+        summary: "One child's lesson plans, class by class, for a few weeks",
+        description:
+          "Every active class the child is in, each with its plan day by day from `from` to `to` (at most nine weeks). Only the weeks the teacher has published carry any lines; a draft week comes back with the calendar and nothing in it. The exception is a class the caller works on (an administrator, or a teacher of that class who is also this child's parent): there the whole plan comes back, drafts marked `published: false`, and `canSeeDrafts` is true. A parent may ask for their own children and a student only for themselves, never a sibling.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        querystring: z.object({
+          from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        }),
+        response: {
+          200: z.object({
+            student: studentSchema,
+            classes: z.array(
+              z.object({
+                classId: z.string(),
+                className: z.string(),
+                teacherNames: z.array(z.string()),
+                canSeeDrafts: z.boolean(),
+                days: z.array(planDaySchema),
+              }),
+            ),
+          }),
+          400: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const studentIds = await studentIdsForFamily(request.caller);
+      if (!studentIds.includes(request.params.id)) {
+        throw forbidden("That student is not linked to this account");
+      }
+      const { from, to } = request.query;
+      parseDay(from);
+      parseDay(to);
+      if (to < from) throw badRequest("`to` has to be on or after `from`");
+      if (addDays(from, 62) < to) throw badRequest("Ask for at most nine weeks at a time");
+
+      const student = await prisma.student.findFirstOrThrow({
+        where: { id: request.params.id, schoolId: request.caller.schoolId },
+      });
+      const sections = await prisma.courseSection.findMany({
+        where: {
+          schoolId: request.caller.schoolId,
+          isActive: true,
+          enrollments: { some: { studentId: student.id, droppedOn: null } },
+        },
+        include: { teachers: { include: { teacher: true } } },
+        orderBy: { name: "asc" },
+      });
+
+      const classes = [];
+      for (const section of sections) {
+        const loaded = await loadPlan(request.caller.schoolId, section.id, from, to);
+        const marked = withPublication(loaded, await publishedWeekStarts(section.id, from, to));
+        const sees = worksOnSection(request.caller, section);
+        classes.push({
+          classId: section.id,
+          className: section.name,
+          teacherNames: section.teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`),
+          canSeeDrafts: sees,
+          days: sees ? marked : forFamilies(marked),
+        });
+      }
+      return { student: serializeStudent(student), classes };
     },
   );
 

@@ -326,8 +326,25 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   week** (`POST /classes/:id/plan/publication`); an edit to a published week is live; **Classes**
   lists "Lesson plans waiting to be published" (`GET /plans/awaiting`: every class for an
   administrator, a teacher's own for a teacher). Loading a plan file does not change which weeks
-  are published, and its preview says how many of the days are in published weeks. There is no
-  family or student screen yet; when there is, it reads only what this rule lets through.
+  are published, and its preview says how many of the days are in published weeks.
+- **Lesson plans for families and students.** **Lesson plans** (a tab for a parent or a student; a
+  button on a teacher-parent's **Parents View**) shows a child's classes a week at a time: each
+  day, what kind of day it is, and per class what to do at home and what is checked or handed in
+  on campus. A parent has a picker for **their own children** (never another family's); a student
+  sees **only themselves**, not a sibling (`GET /family/children`,
+  `GET /family/students/:id/plan?from=&to=`, which refuses any child not linked to the account).
+  Only **published** weeks carry any lines; a draft week shows the calendar and "Not published
+  yet: <classes>". Visibility is decided **per class, not per role**: an administrator, and a
+  teacher in a class **they teach**, see every draft there (marked "Draft — families cannot see
+  this yet"); in any other class a teacher who is also a parent gets the parent view, drafts
+  hidden, like any other parent (`worksOnSection` in `access.ts`). `?date=` opens a week.
+- **Plan-made assignments follow the plan's publication.** An assignment a gradebook made from the
+  plan is held back from families (`Assignment.hiddenByPlan`) until the plan week that first shows
+  it (its assigned day, or its due day if earlier) is published, so a published gradebook never shows
+  work from a plan nobody has released. Publishing or withdrawing a week updates the flag at once;
+  it applies in the family's grid, class page, assignment list, special-marks report, missing-work
+  alerts and the homework dropbox (`lib/visibility.ts`), and never to a teacher or an administrator.
+  Hand-made assignments are unaffected.
 - `api/src/lib/plans.ts` holds the logic (problem lists, sizes, checking a day) and
   `plans.test.ts` tests it on lines copied from the two plans; `lib/planDb.ts` loads and saves;
   `routes/plans.ts` is the API: `GET /classes/:id/plan?from=&to=`,
@@ -578,6 +595,10 @@ filter fails closed rather than leaking across schools.
 Some consequences worth stating, because they are the ones that would otherwise
 be found by accident:
 
+- **A family sees a lesson plan only once its week is published**, and a plan-made
+  assignment only once its plan week is too. Whether someone sees drafts depends on the
+  class: administrators everywhere, teachers in the classes they teach, nobody else, so a
+  teacher who is also a parent sees the parent view in a class where they only have a child.
 - **A family sees a gradebook only once `publishGrades` is on** *and* one of their
   children is enrolled in it, and never a draft assignment.
 - **The grid a family loads holds their own children's rows and no others.** Being

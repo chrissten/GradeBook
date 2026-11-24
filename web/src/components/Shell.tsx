@@ -50,6 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
       sub: access.isStudent ? "Your classes and grades" : "For your child",
       end: true,
     },
+    { to: "/family/plan", label: "Lesson plans", sub: "What to do, day by day" },
     { to: "/reports", label: "Reports", sub: "Grades and missing work" },
     { to: "/calendar", label: "Calendar", sub: "Campus and home days" },
     { to: "/attendance", label: "Attendance", sub: "Days in and out" },

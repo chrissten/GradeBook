@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "../lib/prisma.js";
 import { errorSchema, idParam } from "../lib/http.js";
-import { isStaff, requireSection, requireStaff, sectionIdsForTeacher } from "../lib/access.js";
+import { requireSection, requireStaff, sectionIdsForTeacher, worksOnSection } from "../lib/access.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { addDays, weekStart } from "../lib/calendar.js";
 import { parseDay, todayIn } from "../lib/attendance.js";
@@ -35,7 +35,7 @@ const itemSchema = z.object({
   warnings: z.array(z.string()),
 });
 
-const daySchema = z.object({
+export const planDaySchema = z.object({
   date: z.string(),
   weekday: z.number(),
   type: z.enum(["CAMPUS", "HOMESCHOOL", "CLOSED", "SPECIAL_EVENT", "NO_SCHOOL"]),
@@ -130,17 +130,18 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   }
 
-  /// A plan as its reader may see it: all of it for a class's teachers and administrators, the
-  /// published weeks only for a family.
+  /// A plan as its reader may see it: all of it, drafts included, for an administrator and for the
+  /// class's own teachers; the published weeks only for anyone else with access to the class (a
+  /// parent, a student, or a teacher who is only a parent here).
   async function readable(
-    caller: Parameters<typeof isStaff>[0],
-    sectionId: string,
+    caller: Parameters<typeof worksOnSection>[0],
+    section: Parameters<typeof worksOnSection>[1] & { id: string },
     days: Awaited<ReturnType<typeof loadPlan>>,
     from: string,
     to: string,
   ) {
-    const marked = withPublication(days, await publishedWeekStarts(sectionId, from, to));
-    return isStaff(caller) ? marked : forFamilies(marked);
+    const marked = withPublication(days, await publishedWeekStarts(section.id, from, to));
+    return worksOnSection(caller, section) ? marked : forFamilies(marked);
   }
 
   app.get(
@@ -154,15 +155,15 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         security: [{ bearerAuth: [] }],
         params: idParam,
         querystring: z.object({ from: day, to: day }),
-        response: { 200: z.object({ days: z.array(daySchema) }), 400: errorSchema, 403: errorSchema, 404: errorSchema },
+        response: { 200: z.object({ days: z.array(planDaySchema) }), 400: errorSchema, 403: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {
       const { from, to } = request.query;
       checkRange(from, to);
-      await requireSection(request.caller, request.params.id);
-      const days = await loadPlan(request.caller.schoolId, request.params.id, from, to);
-      return { days: await readable(request.caller, request.params.id, days, from, to) };
+      const section = await requireSection(request.caller, request.params.id);
+      const days = await loadPlan(request.caller.schoolId, section.id, from, to);
+      return { days: await readable(request.caller, section, days, from, to) };
     },
   );
 
@@ -198,10 +199,10 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
       ]);
 
-      const days = await readable(request.caller, section.id, loaded, first, last);
+      const days = await readable(request.caller, section, loaded, first, last);
       if (planWeeks(days).length === 0) {
         throw badRequest(
-          isStaff(request.caller)
+          worksOnSection(request.caller, section)
             ? `Nothing is planned between ${from} and ${to} yet`
             : `Nothing is published between ${from} and ${to} yet`,
         );
@@ -254,7 +255,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
           select: { name: true },
         }),
       ]);
-      const days = await readable(request.caller, section.id, loaded, from, to);
+      const days = await readable(request.caller, section, loaded, from, to);
       const file = buildPlanFile(days, {
         className: section.name,
         teacher: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`).join(", ") || undefined,
@@ -262,7 +263,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       if (file.days.length === 0) {
         throw badRequest(
-          isStaff(request.caller)
+          worksOnSection(request.caller, section)
             ? `Nothing is planned between ${from} and ${to} yet`
             : `Nothing is published between ${from} and ${to} yet`,
         );
@@ -337,7 +338,10 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       parseDay(from);
       parseDay(to);
       await requireSection(request.caller, request.params.id, { write: true });
-      return { changed: await setPublication(request.params.id, from, to, published, request.caller.id) };
+      const changed = await setPublication(request.params.id, from, to, published, request.caller.id);
+      // Assignments the plan made follow the plan's publication: out when their week is, held back when it is not.
+      await syncGradebooks(request.params.id);
+      return { changed };
     },
   );
 
@@ -405,7 +409,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
             )
             .max(200),
         }),
-        response: { 200: daySchema, 400: errorSchema, 403: errorSchema, 404: errorSchema },
+        response: { 200: planDaySchema, 400: errorSchema, 403: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {

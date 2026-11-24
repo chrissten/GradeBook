@@ -29,6 +29,14 @@ export const isAdmin = (caller: Caller) => caller.role === "ADMIN";
 /// receive from it. Family accounts never see the staff side of anything.
 export const isStaff = (caller: Caller) => caller.role === "ADMIN" || caller.role === "TEACHER";
 
+/// Whether the caller works *on* this class, rather than receiving from it: an administrator, or
+/// one of the class's own teachers. It is a question about the class, not about the role. A
+/// teacher who is also a parent is staff in the classes they teach and sees everything there,
+/// drafts included; in every other class, where all they have is a child, they get the parent
+/// view like any other parent.
+export const worksOnSection = (caller: Caller, section: { teachers: { teacherId: string }[] }) =>
+  isAdmin(caller) || (caller.role === "TEACHER" && section.teachers.some((t) => t.teacherId === caller.id));
+
 /// A parent or a student login — read-only, published-only, and narrowed to a
 /// named set of students.
 export const isFamily = (caller: Caller) =>
