@@ -319,7 +319,8 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   `routes/plans.ts` is the API: `GET /classes/:id/plan?from=&to=`,
   `PUT /classes/:id/plan/days/:date` (the whole day at once),
   `GET /classes/:id/plan/work`, `GET` and `PATCH /classes/:id/plan/work/:workId` (one work set with every line that
-  mentions it; rename it everywhere and change the problems on any of its lines, all or nothing),
+  mentions it; rename it everywhere, change the problems on any of its lines, move a line to another
+  lesson day, or add an assigned or due line, all or nothing),
   `GET` and `PUT /plan/snippets`.
 - **Download as Word.** The plan page's **Download Word** button gives a `.docx` to hand to
   students and families: the week on screen, a stretch of weeks, or the whole school year. One

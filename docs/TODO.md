@@ -438,7 +438,9 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   `routes/plans.ts` (registered in `app.ts`).
 - Web: `pages/ClassPlan.tsx` on `/classes/:classId/plan` (a week at a time, a day editor with
   reorder, saved sentences and a work picker, the class's work sets with sizes and dates; clicking one opens its name and every line that
-  mentions it, with the problems editable on each),
+  mentions it, with the day and the problems editable on each: changing a day moves the line in
+  the plan, to the end of that day (reorder it in the day editor); a work with no assigned or due day
+  can be given one, which adds a line; the Due column is the "Due" line, else the day it is checked),
   `api/plans.ts`, a "Lesson plan" button on the class page.
 - Loaders: `api/scripts/plans/extract_plan.py` and `api/scripts/load-plan.ts` (see README).
 - Verified on a throwaway Postgres (all migrations, 41 API checks across roles, calendar days,

@@ -6,6 +6,7 @@ import { calendarDays } from "./calendarDb.js";
 import { isLessonDay, type DayInfo } from "./calendar.js";
 import {
   cleanItems,
+  cleanTitle,
   itemSize,
   problemListWarnings,
   unionProblems,
@@ -211,6 +212,90 @@ export async function workLines(sectionId: string, workId: string): Promise<Work
     })
     .sort((a, b) => a.date.localeCompare(b.date) || a.position - b.position)
     .map(({ position: _position, ...line }) => line);
+}
+
+export interface WorkEdit {
+  /// A new name, everywhere the work appears.
+  title?: string;
+  /// Lines of this work, by id: new problems (`scope`; null clears it) and/or another day.
+  lines?: { id: string; scope?: string | null; date?: string }[];
+  /// Lines to add to the plan for this work: its assigned day, or the day it is due.
+  add?: { kind: "WORK" | "CHECK" | "DUE"; date: string; scope?: string | null }[];
+}
+
+/// Changes a work set and the plan lines that mention it, all of it or none. Moving a line
+/// puts it at the end of the other day's lines (a day can be reordered in its own editor);
+/// only a lesson day on the school calendar takes it, and a day left empty is dropped.
+export async function editWork(schoolId: string, sectionId: string, workId: string, edit: WorkEdit): Promise<void> {
+  const lines = edit.lines ?? [];
+  const adds = edit.add ?? [];
+  const ids = lines.map((l) => l.id);
+  if (new Set(ids).size !== ids.length) throw badRequest("A line is listed twice");
+
+  const existing = await prisma.planItem.findMany({
+    where: { id: { in: ids }, workId, day: { sectionId } },
+    include: { day: { select: { id: true, date: true } } },
+  });
+  if (existing.length !== ids.length) throw badRequest("A line does not belong to this work");
+  const byId = new Map(existing.map((i) => [i.id, i]));
+
+  const tidy = (scope: string | null | undefined) => {
+    const value = scope?.trim() || null;
+    if (value && value.length > 500) throw badRequest("The problems are too long");
+    return value;
+  };
+
+  // Every date a line is moved or added to has to be a lesson day, checked before anything changes.
+  const dates = new Set<string>();
+  for (const line of lines) if (line.date && line.date !== formatDay(byId.get(line.id)!.day.date)) dates.add(line.date);
+  for (const add of adds) dates.add(add.date);
+  for (const date of dates) {
+    parseDay(date);
+    const [info] = await calendarDays(schoolId, date, date);
+    const reason = info ? whyNoPlan(info) : `${date} is outside the school year`;
+    if (reason) throw badRequest(reason);
+  }
+
+  const title = edit.title === undefined ? null : cleanTitle(edit.title);
+  if (title !== null && (!title || title.length > 200)) throw badRequest("Give it a name of up to 200 characters");
+
+  await prisma.$transaction(async (tx) => {
+    if (title !== null) await tx.planWork.update({ where: { id: workId }, data: { title } });
+
+    const lastLine = async (date: string) => {
+      const day = await tx.planDay.upsert({
+        where: { sectionId_date: { sectionId, date: parseDay(date) } },
+        create: { sectionId, date: parseDay(date) },
+        update: {},
+      });
+      const last = await tx.planItem.aggregate({ where: { dayId: day.id }, _max: { position: true } });
+      return { dayId: day.id, position: (last._max.position ?? -1) + 1 };
+    };
+
+    const leftDays = new Set<string>();
+    for (const line of lines) {
+      const item = byId.get(line.id)!;
+      const data: { scope?: string | null; dayId?: string; position?: number } = {};
+      if (line.scope !== undefined) data.scope = tidy(line.scope);
+      if (line.date && line.date !== formatDay(item.day.date)) {
+        Object.assign(data, await lastLine(line.date));
+        leftDays.add(item.day.id);
+      }
+      if (Object.keys(data).length > 0) await tx.planItem.update({ where: { id: item.id }, data });
+    }
+
+    for (const add of adds) {
+      const where = await lastLine(add.date);
+      await tx.planItem.create({
+        data: { ...where, kind: add.kind, text: "", scope: tidy(add.scope), notes: [], workId },
+      });
+    }
+
+    // A day a line moved out of, with nothing left in it, is not a planned day any more.
+    if (leftDays.size > 0) {
+      await tx.planDay.deleteMany({ where: { id: { in: [...leftDays] }, noClass: null, items: { none: {} } } });
+    }
+  });
 }
 
 /// The work sets of a class, with what each adds up to and where it appears.

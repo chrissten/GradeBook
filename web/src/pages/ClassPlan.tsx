@@ -518,8 +518,10 @@ function DayEditor({
 /* --- One piece of work ------------------------------------------------------- */
 
 /// A piece of work, opened from the class's list: its name, and every line that mentions it
-/// (assigned on one day, checked or due on another) with the problems on each. A name change
-/// shows everywhere at once. A check or due line left blank counts everything assigned.
+/// (assigned on one day, checked or due on another) with the day and the problems on each.
+/// Changing a day moves the line in the lesson plan; a name change shows everywhere at once.
+/// A check or due line left blank counts everything assigned. A work with no assigned day or
+/// no due day can be given one here.
 function WorkDialog({
   classId,
   work,
@@ -540,13 +542,30 @@ function WorkDialog({
   );
   const [title, setTitle] = useState(work.title);
   const [scopes, setScopes] = useState<Record<string, string>>({});
+  const [dates, setDates] = useState<Record<string, string>>({});
+  const [newAssigned, setNewAssigned] = useState("");
+  const [newDue, setNewDue] = useState("");
   const [saving, setSaving] = useState(false);
 
   const lines = loaded.data?.lines ?? [];
   const typed = (line: PlanWorkLine) => scopes[line.id] ?? line.scope ?? "";
-  const changed = lines.filter((line) => typed(line).trim() !== (line.scope ?? "").trim());
+  const dayOf = (line: PlanWorkLine) => dates[line.id] || line.date;
+  const scopeChanged = (line: PlanWorkLine) => typed(line).trim() !== (line.scope ?? "").trim();
+  const dateChanged = (line: PlanWorkLine) => dayOf(line) !== line.date;
+  const changed = lines.filter((line) => scopeChanged(line) || dateChanged(line));
   const renamed = title.trim() !== work.title && title.trim() !== "";
-  const nothingToSave = !renamed && changed.length === 0;
+  const hasAssigned = lines.some((l) => l.kind === "WORK");
+  const hasDue = lines.some((l) => l.kind === "CHECK" || l.kind === "DUE");
+  const adds = [
+    ...(newAssigned ? [{ kind: "WORK", date: newAssigned }] : []),
+    ...(newDue ? [{ kind: "DUE", date: newDue }] : []),
+  ];
+  const nothingToSave = !renamed && changed.length === 0 && adds.length === 0;
+
+  // A check or due day before the first assigned day is probably a slip, though it is allowed.
+  const assignedDays = [...lines.filter((l) => l.kind === "WORK").map(dayOf), ...(newAssigned ? [newAssigned] : [])].sort();
+  const firstAssigned = assignedDays[0];
+  const early = (day: string, kind: PlanItemKind) => kind !== "WORK" && !!firstAssigned && !!day && day < firstAssigned;
 
   async function save() {
     setSaving(true);
@@ -555,7 +574,16 @@ function WorkDialog({
         method: "PATCH",
         body: {
           ...(renamed ? { title } : {}),
-          ...(changed.length ? { lines: changed.map((line) => ({ id: line.id, scope: typed(line).trim() || null })) } : {}),
+          ...(changed.length
+            ? {
+                lines: changed.map((line) => ({
+                  id: line.id,
+                  ...(scopeChanged(line) ? { scope: typed(line).trim() || null } : {}),
+                  ...(dateChanged(line) ? { date: dayOf(line) } : {}),
+                })),
+              }
+            : {}),
+          ...(adds.length ? { add: adds } : {}),
         },
       });
       toast.show("Saved.");
@@ -565,6 +593,8 @@ function WorkDialog({
       setSaving(false);
     }
   }
+
+  const assignmentChanged = changed.some((c) => c.kind === "WORK" && scopeChanged(c));
 
   return (
     <Dialog
@@ -585,19 +615,28 @@ function WorkDialog({
         <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Name" maxLength={200} />
       </Field>
 
-      <h3 style={{ margin: "16px 0 6px" }}>Where it comes up</h3>
+      <h3 style={{ margin: "16px 0 2px" }}>Where it comes up</h3>
+      <div className="small muted">Change a day and the line moves in the lesson plan.</div>
       {loaded.loading && <Spinner />}
       {loaded.error && <div className="notice error">{loaded.error}</div>}
       {lines.map((line) => {
         // A blank check or due line adds up what was assigned, so it is stale once an assignment changes.
-        const assignmentChanged = changed.some((c) => c.kind === "WORK");
-        const edited = changed.includes(line) || (line.kind !== "WORK" && !typed(line).trim() && assignmentChanged);
+        const stale = scopeChanged(line) || (line.kind !== "WORK" && !typed(line).trim() && assignmentChanged);
         const size = countText(line.count);
         return (
           <div key={line.id} className="work-line">
             <div className="row spread" style={{ gap: 8 }}>
               <div>
-                <strong>{formatDay(line.date)}</strong> <span className="muted">· {KINDS[line.kind].label}</span>
+                <strong>{KINDS[line.kind].label}</strong>
+                {stale ? (
+                  <span className="small muted"> · counted when saved</span>
+                ) : (
+                  size && (
+                    <span className="chip plan-count" title={line.shown ?? undefined} style={{ marginLeft: 8 }}>
+                      {size}
+                    </span>
+                  )
+                )}
               </div>
               <button className="ghost small" onClick={() => onGoTo(line.date)}>
                 Go to day
@@ -605,24 +644,23 @@ function WorkDialog({
             </div>
             <div className="row" style={{ gap: 8, marginTop: 4 }}>
               <input
+                type="date"
+                style={{ width: 160, flex: "none" }}
+                aria-label={`Day for ${KINDS[line.kind].label.toLowerCase()} on ${formatDay(line.date)}`}
+                value={dayOf(line)}
+                onChange={(e) => setDates({ ...dates, [line.id]: e.target.value })}
+              />
+              <input
                 aria-label={`Problems on ${formatDay(line.date)}`}
                 placeholder={line.kind === "WORK" ? "Problems or part: 3–37 odds, 39, 41" : "Leave blank to use everything assigned"}
                 value={typed(line)}
                 onChange={(e) => setScopes({ ...scopes, [line.id]: e.target.value })}
               />
-              {edited ? (
-                <span className="small muted" style={{ whiteSpace: "nowrap" }}>
-                  counted when saved
-                </span>
-              ) : (
-                size && (
-                  <span className="chip plan-count" title={line.shown ?? undefined}>
-                    {size}
-                  </span>
-                )
-              )}
             </div>
-            {!edited &&
+            {early(dayOf(line), line.kind) && (
+              <div className="small plan-warn">This day comes before the work is assigned.</div>
+            )}
+            {!stale &&
               line.warnings.map((warning) => (
                 <div key={warning} className="small plan-warn">
                   Check the problem list: {warning}.
@@ -631,6 +669,38 @@ function WorkDialog({
           </div>
         );
       })}
+
+      {!loaded.loading && !loaded.error && !hasAssigned && (
+        <div className="work-line">
+          <strong>Not assigned on any day yet</strong>
+          <div className="row" style={{ gap: 8, marginTop: 4 }}>
+            <input
+              type="date"
+              style={{ width: 160, flex: "none" }}
+              aria-label="Assign it on"
+              value={newAssigned}
+              onChange={(e) => setNewAssigned(e.target.value)}
+            />
+            <span className="small muted">Pick a day to add it to the plan.</span>
+          </div>
+        </div>
+      )}
+      {!loaded.loading && !loaded.error && !hasDue && (
+        <div className="work-line">
+          <strong>No due day yet</strong>
+          <div className="row" style={{ gap: 8, marginTop: 4 }}>
+            <input
+              type="date"
+              style={{ width: 160, flex: "none" }}
+              aria-label="Due on"
+              value={newDue}
+              onChange={(e) => setNewDue(e.target.value)}
+            />
+            <span className="small muted">Pick a day to add a “Due” line to the plan.</span>
+          </div>
+          {early(newDue, "DUE") && <div className="small plan-warn">This day comes before the work is assigned.</div>}
+        </div>
+      )}
       {!loaded.loading && !loaded.error && lines.length === 0 && (
         <div className="small muted">No line mentions this work any more.</div>
       )}

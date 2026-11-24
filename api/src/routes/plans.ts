@@ -6,8 +6,8 @@ import { requireSection, requireStaff } from "../lib/access.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { addDays, weekStart } from "../lib/calendar.js";
 import { parseDay, todayIn } from "../lib/attendance.js";
-import { PLAN_ITEM_KINDS, cleanTitle } from "../lib/plans.js";
-import { listWork, loadPlan, savePlanDay, workLines } from "../lib/planDb.js";
+import { PLAN_ITEM_KINDS } from "../lib/plans.js";
+import { editWork, listWork, loadPlan, savePlanDay, workLines } from "../lib/planDb.js";
 import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
@@ -240,17 +240,27 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ["plans"],
-        summary: "Rename a work set and change the problems on any of its lines",
+        summary: "Change a work set and the plan lines that mention it",
         description:
-          "`title` renames it everywhere it appears. `lines` sets the problems (`scope`) of lines that belong to this work, by id; a blank scope on a check or due line means everything assigned. All of it or none.",
+          "`title` renames it everywhere it appears. `lines` changes lines of this work by id: new problems (`scope`; a blank scope on a check or due line means everything assigned) and/or another day (`date`, a lesson day on the school calendar; the line goes to the end of that day). `add` puts a new assigned (WORK), check or due line on a day. All of it or none.",
         security: [{ bearerAuth: [] }],
         params: idParam.extend({ workId: z.string().uuid() }),
         body: z
           .object({
             title: z.string().min(1).optional(),
-            lines: z.array(z.object({ id: z.string().uuid(), scope: z.string().nullable() })).max(500).optional(),
+            lines: z
+              .array(z.object({ id: z.string().uuid(), scope: z.string().nullable().optional(), date: day.optional() }))
+              .max(500)
+              .optional(),
+            add: z
+              .array(z.object({ kind: z.enum(["WORK", "CHECK", "DUE"]), date: day, scope: z.string().nullable().optional() }))
+              .max(20)
+              .optional(),
           })
-          .refine((body) => body.title !== undefined || body.lines !== undefined, "Nothing to change"),
+          .refine(
+            (body) => body.title !== undefined || body.lines !== undefined || body.add !== undefined,
+            "Nothing to change",
+          ),
         response: { 200: workWithLines, 400: errorSchema, 403: errorSchema, 404: errorSchema, 409: errorSchema },
       },
     },
@@ -259,22 +269,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireSection(request.caller, sectionId, { write: true });
       const found = await prisma.planWork.findFirst({ where: { id: workId, sectionId } });
       if (!found) throw notFound("Work");
-
-      const title = request.body.title === undefined ? null : cleanTitle(request.body.title);
-      if (title !== null && (!title || title.length > 200)) throw badRequest("Give it a name of up to 200 characters");
-
-      const lines = request.body.lines ?? [];
-      const ids = [...new Set(lines.map((l) => l.id))];
-      if (ids.length !== lines.length) throw badRequest("A line is listed twice");
-      const mine = await prisma.planItem.count({ where: { id: { in: ids }, workId } });
-      if (mine !== ids.length) throw badRequest("A line does not belong to this work");
-      const scopes = lines.map((l) => ({ id: l.id, scope: l.scope?.trim() || null }));
-      if (scopes.some((l) => l.scope && l.scope.length > 500)) throw badRequest("The problems are too long");
-
-      await prisma.$transaction([
-        ...(title !== null && title !== found.title ? [prisma.planWork.update({ where: { id: workId }, data: { title } })] : []),
-        ...scopes.map((l) => prisma.planItem.update({ where: { id: l.id }, data: { scope: l.scope } })),
-      ]);
+      await editWork(request.caller.schoolId, sectionId, workId, request.body);
       return readWork(sectionId, workId);
     },
   );
