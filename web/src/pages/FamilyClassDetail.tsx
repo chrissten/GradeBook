@@ -4,6 +4,7 @@ import type { Grade, Student } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Spinner, percent, useAsync } from "../components/common";
 import { ResourcesCard } from "../components/Resources";
+import { dayOnly } from "../api/calendar";
 
 interface FamilyDetail {
   student: Student;
@@ -106,7 +107,7 @@ export function FamilyClassDetail() {
                   {assignment.isExtraCredit && <span className="chip"> extra credit</span>}
                 </td>
                 <td className="muted">
-                  {assignment.dueOn ? new Date(assignment.dueOn).toLocaleDateString() : "—"}
+                  {assignment.dueOn ? dayOnly(assignment.dueOn) : "—"}
                 </td>
                 <td className="num">
                   {assignment.points !== null ? (

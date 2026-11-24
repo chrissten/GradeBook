@@ -2,9 +2,10 @@ import { api, download } from "../api/client";
 import type { FamilyStudent, SpecialMarksReport, StudentGradebookReport } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Empty, Spinner, errorMessage, percent, useAsync, useToast } from "../components/common";
+import { dayOnly } from "../api/calendar";
 
 const date = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+  iso ? dayOnly(iso, { month: "short", day: "numeric" }) : "";
 
 /// What a parent or a student can run: the gradebook report for each child
 /// (every assignment with its date, grade, code and teacher's remark, the average

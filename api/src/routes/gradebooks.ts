@@ -1,10 +1,12 @@
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "../lib/prisma.js";
 import { errorSchema, idParam } from "../lib/http.js";
 import { serializeCategory, serializeGradebook } from "../lib/serialize.js";
 import { requireAdmin, requireGradebook, requireSection, sectionIdsForTeacher, studentIdsForFamily } from "../lib/access.js";
 import { copyGradebookContents } from "../lib/copy.js";
+import { PLAN_CATEGORIES, roleForCategory, syncPlanGradebooks } from "../lib/planGradebook.js";
 import { weightWarning } from "../lib/grades.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 
@@ -22,11 +24,21 @@ const gradebookSchema = z.object({
   isShared: z.boolean(),
   ownerId: z.string().nullable(),
   publishGrades: z.boolean(),
+  followsPlan: z.boolean(),
   copiedFromId: z.string().nullable(),
   assignmentCount: z.number().nullable(),
   categoryCount: z.number().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+});
+
+const planRoleSchema = z.enum(["HOMEWORK", "TEST", "FINAL"]).nullable();
+
+const syncSchema = z.object({
+  created: z.number(),
+  updated: z.number(),
+  removed: z.number(),
+  kept: z.number(),
 });
 
 const categorySchema = z.object({
@@ -36,6 +48,7 @@ const categorySchema = z.object({
   weight: z.number(),
   dropLowest: z.number(),
   color: z.string(),
+  planRole: planRoleSchema,
   position: z.number(),
   assignmentCount: z.number().nullable(),
 });
@@ -52,6 +65,27 @@ const gradebookInclude = {
   term: true,
   _count: { select: { assignments: true, categories: true } },
 } as const;
+
+/// Gives a gradebook that follows the lesson plan the categories the plan feeds: the usual
+/// Homework / Tests & Quizzes / Class Participation / Semester Final when it starts empty,
+/// or, for one copied from a template, the roles worked out from the category names.
+async function setUpPlanCategories(tx: Prisma.TransactionClient, gradebookId: string, useDefaults: boolean) {
+  const existing = await tx.category.findMany({ where: { gradebookId }, orderBy: { position: "asc" } });
+  if (existing.length === 0 && useDefaults) {
+    await tx.category.createMany({
+      data: PLAN_CATEGORIES.map((c, position) => ({ gradebookId, ...c, position })),
+    });
+    return;
+  }
+  const taken = new Set(existing.map((c) => c.planRole).filter(Boolean));
+  for (const category of existing) {
+    if (category.planRole) continue;
+    const role = roleForCategory(category.name);
+    if (!role || taken.has(role)) continue;
+    taken.add(role);
+    await tx.category.update({ where: { id: category.id }, data: { planRole: role } });
+  }
+}
 
 export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook("onRequest", app.authenticate);
@@ -134,9 +168,13 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
           copyFromId: z.string().uuid().optional(),
           copyAssignments: z.boolean().default(true),
           shiftDueDatesByDays: z.number().int().optional(),
+          /// Fill it from the class's lesson plan: homework and tests become assignments on the
+          /// plan's days. Without a template to copy, it starts with Homework, Tests & Quizzes,
+          /// Class Participation and Semester Final at 20/60/10/10.
+          followsPlan: z.boolean().default(false),
         }),
         response: {
-          201: z.object({ gradebook: gradebookSchema, copied: copyResultSchema.nullable() }),
+          201: z.object({ gradebook: gradebookSchema, copied: copyResultSchema.nullable(), synced: syncSchema.nullable() }),
           400: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -153,6 +191,9 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       if (!rest.isTemplate && !classId) throw badRequest("A gradebook needs a class");
       if (rest.isShared && !rest.isTemplate) throw badRequest("Only a template can be shared");
+      if (rest.followsPlan && (rest.isTemplate || !classId)) {
+        throw badRequest("Only a class's gradebook can follow its lesson plan");
+      }
       if (classId) await requireSection(caller, classId, { write: true });
       if (rest.isTemplate && rest.isShared) requireAdmin(caller);
 
@@ -196,12 +237,15 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
             })
           : null;
 
+        if (rest.followsPlan) await setUpPlanCategories(tx, created.id, !copyFromId);
+
         return { gradebook: created, copied: copyResult };
       });
 
+      const synced = rest.followsPlan && classId ? await syncPlanGradebooks(classId) : null;
       return reply
         .code(201)
-        .send({ gradebook: serializeGradebook(gradebook), copied });
+        .send({ gradebook: serializeGradebook(gradebook), copied, synced });
     },
   );
 
@@ -271,19 +315,29 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
           /// Turning this on is what lets families see the class at all.
           publishGrades: z.boolean().optional(),
           isShared: z.boolean().optional(),
+          /// Turning this on fills the gradebook from the class's lesson plan straight away.
+          followsPlan: z.boolean().optional(),
         }),
-        response: { 200: gradebookSchema, 403: errorSchema, 404: errorSchema },
+        response: { 200: gradebookSchema, 400: errorSchema, 403: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {
       const gradebook = await requireGradebook(request.caller, request.params.id, { write: true });
       if (request.body.isShared !== undefined) requireAdmin(request.caller);
+      if (request.body.followsPlan && (gradebook.isTemplate || !gradebook.sectionId)) {
+        throw badRequest("Only a class's gradebook can follow its lesson plan");
+      }
 
       const updated = await prisma.gradebook.update({
         where: { id: gradebook.id },
         data: request.body,
         include: gradebookInclude,
       });
+      if (request.body.followsPlan && gradebook.sectionId) {
+        // An empty gradebook gets the usual categories; one with categories gets roles by name.
+        await prisma.$transaction((tx) => setUpPlanCategories(tx, gradebook.id, true));
+        await syncPlanGradebooks(gradebook.sectionId);
+      }
       return serializeGradebook(updated);
     },
   );
@@ -396,6 +450,27 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  app.post(
+    "/gradebooks/:id/sync-plan",
+    {
+      schema: {
+        tags: ["gradebooks"],
+        summary: "Bring this gradebook into line with the class's lesson plan",
+        description:
+          "Adds an assignment for each piece of homework and each test the plan names that this gradebook's term covers, and updates the name and dates of those already made. Points, weights, categories and marks are never touched. Work that has left the plan is removed if unmarked and kept, as an ordinary assignment, if marked. This also runs by itself whenever the plan is saved.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        response: { 200: syncSchema, 400: errorSchema, 403: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const gradebook = await requireGradebook(request.caller, request.params.id, { write: true });
+      if (!gradebook.sectionId || gradebook.isTemplate) throw badRequest("Only a class's gradebook has a lesson plan");
+      if (!gradebook.followsPlan) throw badRequest("This gradebook does not follow the lesson plan");
+      return syncPlanGradebooks(gradebook.sectionId);
+    },
+  );
+
   // --- Categories -----------------------------------------------------------
 
   app.post(
@@ -411,6 +486,7 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
           weight: z.number().min(0).max(1000),
           dropLowest: z.number().int().min(0).default(0),
           color: z.string().default("#64748b"),
+          planRole: planRoleSchema.optional(),
         }),
         response: { 201: categorySchema, 403: errorSchema, 404: errorSchema, 409: errorSchema },
       },
@@ -446,6 +522,8 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
           dropLowest: z.number().int().min(0).optional(),
           color: z.string().optional(),
           position: z.number().int().min(0).optional(),
+          /// Which lesson-plan lines feed this category (null: none; filled by hand).
+          planRole: planRoleSchema.optional(),
         }),
         response: { 200: categorySchema, 403: errorSchema, 404: errorSchema },
       },

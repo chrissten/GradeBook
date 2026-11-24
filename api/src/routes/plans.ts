@@ -8,6 +8,7 @@ import { addDays, weekStart } from "../lib/calendar.js";
 import { parseDay, todayIn } from "../lib/attendance.js";
 import { PLAN_ITEM_KINDS } from "../lib/plans.js";
 import { editWork, listWork, loadPlan, savePlanDay, workLines } from "../lib/planDb.js";
+import { syncPlanGradebooks } from "../lib/planGradebook.js";
 import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
@@ -78,6 +79,16 @@ export const DEFAULT_SNIPPETS = [
 /// a child in it); only its teachers and administrators change it.
 export const planRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook("onRequest", app.authenticate);
+
+  /// A saved plan is the truth, so a gradebook that follows it must not be able to fail the
+  /// save. A failed sync is logged, and "sync" on the gradebook catches it up.
+  async function syncGradebooks(sectionId: string) {
+    try {
+      await syncPlanGradebooks(sectionId);
+    } catch (error) {
+      app.log.error({ err: error, sectionId }, "could not bring the gradebook into line with the plan");
+    }
+  }
 
   app.get(
     "/classes/:id/plan",
@@ -184,6 +195,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       parseDay(date);
       await requireSection(request.caller, sectionId, { write: true });
       await prisma.$transaction((tx) => savePlanDay(tx, request.caller.schoolId, sectionId, date, request.body));
+      await syncGradebooks(sectionId);
       const [saved] = await loadPlan(request.caller.schoolId, sectionId, date, date);
       return saved!;
     },
@@ -270,6 +282,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const found = await prisma.planWork.findFirst({ where: { id: workId, sectionId } });
       if (!found) throw notFound("Work");
       await editWork(request.caller.schoolId, sectionId, workId, request.body);
+      await syncGradebooks(sectionId);
       return readWork(sectionId, workId);
     },
   );

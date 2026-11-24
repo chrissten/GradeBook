@@ -327,6 +327,23 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   mentions it; rename it everywhere, change the problems on any of its lines, move a line to another
   lesson day, or add an assigned or due line, all or nothing),
   `GET` and `PUT /plan/snippets`.
+- **The gradebook fills itself from the plan.** A class's gradebook can *follow its lesson
+  plan* (a box on **New gradebook** and on the gradebook's **Set up**). Every piece of homework
+  that is on a day becomes an assignment **out of 100**, assigned and due on the plan's days (the
+  "Due" line, or else the day it is checked), and every **Test** line becomes a test out of 100
+  (a study session with "prep" in its name is not graded; a test written on two days is one
+  assignment). A new gradebook starts with Homework 20%, Tests & Quizzes 60%, Class
+  Participation 10% and Semester Final 10%, changed per class in **Set up**, where each
+  category also says which plan lines feed it (homework, tests, the final, or nothing: filled by
+  hand). A gradebook with a term takes only what falls in the term, so a fall and a spring
+  gradebook split the year. It stays in step: saving the plan, or editing a work from its list,
+  updates the gradebook. **The plan owns the name and dates; the gradebook owns the grading**
+  (points, weight, category, status, marks), and anything added by hand (quizzes, participation)
+  is left alone. Work taken out of the plan is removed from the gradebook if unmarked and kept
+  as an ordinary assignment if it holds marks; a plan-made assignment cannot be deleted in the
+  gradebook (archive it, or take the work out of the plan). **Update from lesson plan** on Set up
+  runs it by hand (`POST /gradebooks/:id/sync-plan`); `api/src/lib/planGradebook.ts` and its test
+  are the rules.
 - **Download as Word.** The plan page's **Download Word** button gives a `.docx` to hand to
   students and families: the week on screen, a stretch of weeks, or the whole school year. One
   landscape page per week, Monday to Friday, each day headed with its date and whether it is on

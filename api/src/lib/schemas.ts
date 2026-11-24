@@ -42,6 +42,8 @@ export const assignmentSchema = z.object({
   pendingSince: z.string().nullable(),
   position: z.number(),
   copiedFromId: z.string().nullable(),
+  /// Made by the lesson plan, which owns its name and dates.
+  fromPlan: z.boolean(),
   scoreCount: z.number().nullable(),
   /// Homework handed in through the dropbox for this assignment and not yet ticked
   /// off as completed. Null where it was not counted.

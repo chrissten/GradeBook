@@ -434,8 +434,8 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 - **Saved sentences are per teacher and copied into a line**, not linked.
 - **Readable by anyone with access to the class; changed only by its teachers and administrators.**
   Not published or drafted: whatever is saved is what a reader sees.
-- **A plan is not tied to the gradebook yet.** Due dates in the plan and in the gradebook are two
-  separate things (see the questions below).
+- **A plan is tied to the gradebook only where a gradebook follows it** (built 2026-11-24, see
+  "Gradebook from the plan" below). Otherwise a plan's due dates and a gradebook's are separate.
 
 **Changes**
 - Schema and migration `20261120120000_lesson_plans`: `PlanDay` (per class and date, with the
@@ -537,12 +537,39 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   state. (The Word export is built, see below; a PDF is Word's "Save as PDF".)
 - **Several classes at once:** there is no all-classes view of a day yet.
 
+**Gradebook from the plan (built 2026-11-24, asked for by Chris Stehno)**
+- Why Algebra II and Physics gradebooks were blank: they had no gradebook at all (and no term, and
+  no students enrolled). The plan and the gradebook were separate things.
+- Decisions (his): homework and tests are each **out of 100**; category weights per class (the
+  usual Homework 20 / Tests 60 / Participation 10 / Final 10); **semesters, not quarters**, for
+  his three classes; plan **Test** lines are graded too, quizzes and participation by hand.
+- Schema and migration `20261124120000_plan_gradebook`: `Gradebook.followsPlan`,
+  `Category.planRole` (`HOMEWORK` / `TEST` / `FINAL` / none) and `Assignment.planKey` (unique per
+  gradebook; `work:<id>` or `test:<name>`, stable when a day moves). The migration is trimmed of
+  an unrelated dropbox foreign-key difference that `prisma migrate diff` also reports.
+- `lib/planGradebook.ts` (`gradeItems`, `reconcile`, `roleForCategory`, `syncPlanGradebooks`) and
+  `planGradebook.test.ts`; `routes/gradebooks.ts` (`followsPlan` on create and patch, `planRole` on
+  a category, `POST /gradebooks/:id/sync-plan`); `routes/plans.ts` syncs after a day or a work is
+  saved (a failed sync is logged and never fails the save); `load-plan.ts` syncs too.
+- Web: a box on **New gradebook** (ticked for a class that has planned work), and on **Set up** a
+  box, an "Update from lesson plan" button, a "Fed by the plan" column and a "from the plan" tag.
+- Also fixed: assignment dates were shown through the browser's timezone, a day early in the
+  Americas (stored as midnight UTC); `dayOnly` in `api/calendar.ts` is used everywhere they show.
+- **Verified** on a throwaway Postgres (34 API checks: filling, categories and points, tests and the
+  final, moves and renames following the plan, points kept, hand-made items left alone, deletion
+  refused, unmarked removed and marked kept, spring split, turning it on later, roles, access).
+- **Not built:** a plan-made assignment is created PUBLISHED, so a family sees an empty cell for
+  work not yet due; a draft-until-due option. No per-category "drop lowest" default. The
+  Quarter 1 gradebooks of other classes are untouched. A test that is renamed in the plan is a
+  new assignment (its key is its name), so grade it before renaming. Marks on a test whose line
+  moves day are kept (the key is the name, not the date).
+
 ### Questions to take back to the head of school and the teachers (lesson plans)
 
 1. **The spring semester:** who writes those plans, and by when? (Weeks 1-6 are answered: none
    exist for Physics and Algebra 2, and they will be backfilled for future years.)
-2. **Who owns a due date,** the plan or the gradebook? The editor can keep them in step if one is
-   the source.
+2. **Who owns a due date,** the plan or the gradebook? Answered for a gradebook that follows the
+   plan: the plan owns the name and dates, the gradebook owns the grading.
 3. **Do other teachers' plans look like these two?** The format comes from one teacher's two
    classes. A plan from another teacher or subject would test it.
 4. **Should families see a plan as soon as it is saved,** or should a week be published when it is

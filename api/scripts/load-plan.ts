@@ -20,6 +20,7 @@ import { isLessonDay } from "../src/lib/calendar.js";
 import { cleanItems, itemSize, problemListWarnings, type ItemInput } from "../src/lib/plans.js";
 import { formatDay } from "../src/lib/attendance.js";
 import { savePlanDay, whyNoPlan } from "../src/lib/planDb.js";
+import { syncPlanGradebooks } from "../src/lib/planGradebook.js";
 
 interface PlanFile {
   layout: string;
@@ -169,4 +170,10 @@ for (const day of days) {
 const works = await prisma.planWork.count({ where: { sectionId: section.id } });
 const stored = await prisma.planDay.count({ where: { sectionId: section.id } });
 console.log(`\nWritten. ${section.name} now has ${stored} planned days and ${works} pieces of work.`);
+const synced = await syncPlanGradebooks(section.id);
+if (synced.created || synced.updated || synced.removed || synced.kept) {
+  console.log(
+    `Gradebook brought into line with the plan: ${synced.created} added, ${synced.updated} updated, ${synced.removed} removed, ${synced.kept} kept.`,
+  );
+}
 await prisma.$disconnect();

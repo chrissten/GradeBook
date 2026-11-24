@@ -24,6 +24,7 @@ const assignmentSchema = z.object({
   pendingSince: z.string().nullable(),
   position: z.number(),
   copiedFromId: z.string().nullable(),
+  fromPlan: z.boolean(),
   scoreCount: z.number().nullable(),
   homeworkCount: z.number().nullable(),
 });
@@ -258,7 +259,7 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["assignments"],
         summary: "Delete an assignment",
         description:
-          "Refused once it has been marked, unless `force` is set — deleting it takes every mark on it too. Archiving is usually what is wanted instead.",
+          "Refused once it has been marked, unless `force` is set — deleting it takes every mark on it too. Archiving is usually what is wanted instead. An assignment the lesson plan made cannot be deleted here: it would come back.",
         security: [{ bearerAuth: [] }],
         params: idParam,
         querystring: z.object({ force: z.coerce.boolean().default(false) }),
@@ -272,6 +273,12 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       if (!assignment) throw notFound("Assignment");
       await requireGradebook(request.caller, assignment.gradebookId, { write: true });
+
+      if (assignment.planKey) {
+        throw conflict(
+          "The lesson plan made this assignment and would make it again. Archive it here, or take the work out of the plan.",
+        );
+      }
 
       if (assignment._count.scores > 0 && !request.query.force) {
         throw conflict(

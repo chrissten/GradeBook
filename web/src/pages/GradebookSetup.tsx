@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { Assignment, Category, Gradebook } from "../api/types";
+import type { Assignment, Category, Gradebook, PlanRole } from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+import { dayOnly } from "../api/calendar";
 
 export function GradebookSetup() {
   const { gradebookId } = useParams();
@@ -49,6 +50,35 @@ export function GradebookSetup() {
     }
   }
 
+  async function followPlan(on: boolean) {
+    try {
+      await api(`/gradebooks/${gradebookId}`, { method: "PATCH", body: { followsPlan: on } });
+      toast.show(on ? "Filled in from the lesson plan." : "No longer follows the lesson plan.");
+      reload();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  async function syncNow() {
+    try {
+      const r = await api<{ created: number; updated: number; removed: number; kept: number }>(
+        `/gradebooks/${gradebookId}/sync-plan`,
+        { method: "POST" },
+      );
+      const parts = [
+        r.created && `${r.created} added`,
+        r.updated && `${r.updated} updated`,
+        r.removed && `${r.removed} removed`,
+        r.kept && `${r.kept} kept (they hold marks)`,
+      ].filter(Boolean);
+      toast.show(parts.length ? `From the lesson plan: ${parts.join(", ")}.` : "Already in step with the lesson plan.");
+      reload();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
   async function deleteCategory(id: string) {
     try {
       await api(`/categories/${id}`, { method: "DELETE" });
@@ -69,6 +99,11 @@ export function GradebookSetup() {
           <h1>Set up</h1>
         </div>
         <div className="row wrap">
+          {data.gradebook.followsPlan && (
+            <button className="secondary" onClick={syncNow}>
+              Update from lesson plan
+            </button>
+          )}
           <button className="secondary" onClick={() => setDialog("copy")}>
             Copy from another gradebook
           </button>
@@ -79,6 +114,26 @@ export function GradebookSetup() {
             Back to the grid
           </Link>
         </div>
+      </div>
+
+      <div className="card">
+        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          <input
+            type="checkbox"
+            style={{ width: "auto", marginTop: 4 }}
+            checked={data.gradebook.followsPlan}
+            onChange={(e) => followPlan(e.target.checked)}
+            disabled={!data.gradebook.sectionId}
+          />
+          <span>
+            <strong>Fill this gradebook from the lesson plan</strong>
+            <span className="small muted" style={{ display: "block" }}>
+              Homework and tests in the plan become assignments out of 100 on the plan&rsquo;s days, and the
+              plan keeps their names and dates up to date{data.gradebook.termName ? ` (only those that fall in ${data.gradebook.termName})` : ""}.
+              Points, weights, categories and marks are yours. Anything you add by hand is left alone.
+            </span>
+          </span>
+        </label>
       </div>
 
       <div className="card">
@@ -102,6 +157,7 @@ export function GradebookSetup() {
               <th>Category</th>
               <th className="num">Weight %</th>
               <th className="num">Drop lowest</th>
+              {data.gradebook.followsPlan && <th>Fed by the plan</th>}
               <th className="num">Assignments</th>
               <th />
             </tr>
@@ -140,6 +196,20 @@ export function GradebookSetup() {
                     }
                   />
                 </td>
+                {data.gradebook.followsPlan && (
+                  <td style={{ width: 170 }}>
+                    <select
+                      aria-label={`What the lesson plan puts in ${category.name}`}
+                      value={category.planRole ?? ""}
+                      onChange={(e) => updateCategory(category.id, { planRole: (e.target.value || null) as PlanRole | null })}
+                    >
+                      <option value="">Nothing (by hand)</option>
+                      <option value="HOMEWORK">Homework</option>
+                      <option value="TEST">Tests</option>
+                      <option value="FINAL">Semester final</option>
+                    </select>
+                  </td>
+                )}
                 <td className="num">{category.assignmentCount ?? 0}</td>
                 <td className="num">
                   <button className="ghost small" onClick={() => deleteCategory(category.id)}>
@@ -197,12 +267,18 @@ export function GradebookSetup() {
                       {assignment.copiedFromId && (
                         <span className="small muted"> · copied</span>
                       )}
+                      {assignment.fromPlan && (
+                        <span className="chip" title="The lesson plan sets this assignment's name and dates">
+                          {" "}
+                          from the plan
+                        </span>
+                      )}
                     </td>
                     <td style={{ color: category?.color }}>{category?.name ?? "—"}</td>
                     <td className="num">{assignment.pointsPossible}</td>
                     <td className="num">×{assignment.weight}</td>
                     <td className="muted">
-                      {assignment.dueOn ? new Date(assignment.dueOn).toLocaleDateString() : "—"}
+                      {assignment.dueOn ? dayOnly(assignment.dueOn) : "—"}
                     </td>
                     <td>
                       <span className="chip">{assignment.status.toLowerCase()}</span>

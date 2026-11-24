@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { GradeCode, PendingAssignment, PendingItem } from "../api/types";
 import { Empty, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+import { dayOnly } from "../api/calendar";
 
 /// The follow-up queue, in two halves. A whole assignment sits here when the work
 /// has been handed in and not marked yet — that one is entirely the teacher's to
@@ -119,7 +120,7 @@ export function Pending() {
                     </Link>
                     {assignment.dueOn && (
                       <div className="small muted">
-                        due {new Date(assignment.dueOn).toLocaleDateString()}
+                        due {dayOnly(assignment.dueOn)}
                       </div>
                     )}
                   </td>
@@ -174,7 +175,7 @@ export function Pending() {
                     <Link to={`/gradebooks/${item.gradebookId}`}>{item.assignmentName}</Link>
                     {item.dueOn && (
                       <div className="small muted">
-                        due {new Date(item.dueOn).toLocaleDateString()}
+                        due {dayOnly(item.dueOn)}
                       </div>
                     )}
                   </td>

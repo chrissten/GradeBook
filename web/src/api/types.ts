@@ -74,6 +74,8 @@ export interface GradeCode {
   position: number;
 }
 
+export type PlanRole = "HOMEWORK" | "TEST" | "FINAL";
+
 export interface Category {
   id: string;
   gradebookId: string;
@@ -81,6 +83,8 @@ export interface Category {
   weight: number;
   dropLowest: number;
   color: string;
+  /// Which lesson-plan lines feed this category; null for one filled by hand.
+  planRole: PlanRole | null;
   position: number;
   assignmentCount: number | null;
 }
@@ -102,6 +106,8 @@ export interface Assignment {
   pendingSince: string | null;
   position: number;
   copiedFromId: string | null;
+  /// Made by the lesson plan, which owns its name and dates.
+  fromPlan: boolean;
   scoreCount: number | null;
   /// Dropbox homework for this assignment not yet ticked off as completed.
   homeworkCount: number | null;
@@ -122,6 +128,8 @@ export interface Gradebook {
   /// Who made it. A template is its author's until an admin shares it.
   ownerId: string | null;
   publishGrades: boolean;
+  /// Filled from the class's lesson plan: homework and tests become assignments.
+  followsPlan: boolean;
   copiedFromId: string | null;
   assignmentCount: number | null;
   categoryCount: number | null;

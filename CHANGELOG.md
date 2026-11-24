@@ -198,6 +198,8 @@ this file follow `docs/TODO.md`; the commit dates in git run a day earlier for s
   - [x] A lesson plan editor against that calendar, and loading of the existing Introductory
     Physics, Algebra 2 and Geometry plans (Geometry from Excel).
   - [x] A Word export of a class's plan, one page per week.
+  - [x] A gradebook that fills itself from the plan: homework and tests become assignments on
+    the plan's days (asked for by Chris Stehno, a teacher, in conversation on 2026-11-24).
 - **Not built:** the daily task list itself (each student's lines for a day, merged across
   classes) and a family or student screen to read it. No plan exists yet for the spring
   semester or for weeks 1-6 of Physics and Algebra 2.
@@ -235,6 +237,9 @@ or removed.
 | Dropbox classes connected to teachers by account | The dropbox mailed a typed-in address; it now mails each teacher | 2026-11-08 | No |
 | Single sign-on for other school apps (photo album) | Requester not recorded; the wishlist document names the photo album as one of the school's apps | 2026-11-07 | No |
 | Commit shown on sign-in page and footer | Know which version is live | 2026-11-24 | No |
+| Gradebook filled from the lesson plan (homework and tests, out of 100, per-class category weights) | Asked for by Chris Stehno (teacher) in conversation, not in the wishlist; part of REQ-008's direction | 2026-11-24 | No |
+| Edit a piece of work from the plan's work list, moving its lines to other days | Asked for by Chris Stehno in conversation | 2026-11-24 | No |
+| Assignment dates shown a day early in US timezones, fixed | A bug found while checking the plan-fed gradebook | 2026-11-24 | No |
 
 ## Open questions for stakeholders
 

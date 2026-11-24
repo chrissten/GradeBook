@@ -97,6 +97,7 @@ export function serializeCategory(category: Category & { _count?: { assignments:
     weight: Number(category.weight),
     dropLowest: category.dropLowest,
     color: category.color,
+    planRole: category.planRole,
     position: category.position,
     assignmentCount: category._count?.assignments ?? null,
   };
@@ -122,6 +123,8 @@ export function serializeAssignment(
     pendingSince: iso(assignment.pendingSince),
     position: assignment.position,
     copiedFromId: assignment.copiedFromId,
+    /// Made by the lesson plan, which owns its name and dates.
+    fromPlan: assignment.planKey !== null,
     scoreCount: assignment._count?.scores ?? null,
     homeworkCount: assignment._count?.homework ?? null,
   };
@@ -148,6 +151,7 @@ export function serializeGradebook(
     isShared: gradebook.isShared,
     ownerId: gradebook.ownerId,
     publishGrades: gradebook.publishGrades,
+    followsPlan: gradebook.followsPlan,
     copiedFromId: gradebook.copiedFromId,
     assignmentCount: gradebook._count?.assignments ?? null,
     categoryCount: gradebook._count?.categories ?? null,

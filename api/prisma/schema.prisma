@@ -636,6 +636,10 @@ model Gradebook {
   /// Until this is on, families see nothing from this gradebook.
   publishGrades Boolean @default(false)
 
+  /// Fill this gradebook from the class's lesson plan: every piece of homework, and every
+  /// test, becomes an assignment on the day the plan says. See lib/planGradebook.ts.
+  followsPlan Boolean @default(false)
+
   /// Where this gradebook's contents were copied in from, kept for provenance.
   copiedFromId String?
   copiedFrom   Gradebook?  @relation("GradebookCopy", fields: [copiedFromId], references: [id])
@@ -654,6 +658,13 @@ model Gradebook {
   @@index([ownerId])
 }
 
+/// What a lesson plan feeds into a category.
+enum PlanRole {
+  HOMEWORK
+  TEST
+  FINAL
+}
+
 model Category {
   id          String    @id @default(uuid())
   gradebookId String
@@ -662,6 +673,11 @@ model Category {
 
   /// Percent of the final grade. Ignored in TOTAL_POINTS mode.
   weight Decimal @db.Decimal(5, 2)
+
+  /// Which lesson-plan lines feed this category, in a gradebook that follows the plan:
+  /// homework, tests, or the semester final. Null for a category nothing feeds
+  /// (participation, say), which is filled by hand.
+  planRole PlanRole?
 
   /// Drop this many lowest scores in the category before averaging.
   dropLowest Int    @default(0)
@@ -715,6 +731,10 @@ model Assignment {
   /// class has a mark on it.
   pendingSince DateTime?
 
+  /// Set on an assignment the lesson plan made ("work:<id>" or "test:<name>"): the plan
+  /// owns its name and dates and keeps it up to date. Null on everything typed by hand.
+  planKey String?
+
   /// The assignment this one was copied from, when it came from a template or
   /// another gradebook.
   copiedFromId String?
@@ -728,6 +748,7 @@ model Assignment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([gradebookId, planKey])
   @@index([gradebookId, dueOn])
   @@index([categoryId])
   @@index([pendingSince])

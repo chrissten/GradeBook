@@ -10,11 +10,12 @@ import type {
 } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Empty, Spinner, errorMessage, percent, useAsync, useToast } from "../components/common";
+import { dayOnly } from "../api/calendar";
 
 type Tab = "special" | "ungraded" | "gradebook";
 
 const CODES = ["MWP", "MWA", "MUR", "INC", "REDO"];
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
+const date = (iso: string | null) => (iso ? dayOnly(iso, { month: "short", day: "numeric" }) : "");
 
 /// The reports a teacher or an administrator runs: what is missing and from whom,
 /// what has nothing entered yet, and the whole class gradebook. Each is also a

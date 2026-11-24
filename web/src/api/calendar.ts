@@ -42,6 +42,11 @@ export const DAY_LABEL: Record<CalendarDayType, string> = {
 /// one as a local date only to print it.
 const asDate = (day: string) => new Date(`${day}T00:00:00`);
 
+/// An assignment's date as the calendar day it means. The server keeps it as midnight UTC, so
+/// reading it through the browser's own timezone would show the day before in the Americas.
+export const dayOnly = (iso: string, options?: Intl.DateTimeFormatOptions) =>
+  asDate(iso.slice(0, 10)).toLocaleDateString(undefined, options);
+
 export function formatDay(day: string, long = false): string {
   return asDate(day).toLocaleDateString(undefined, {
     weekday: long ? "long" : "short",

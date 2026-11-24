@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, download } from "../api/client";
 import type { Gradebook, SchoolClass, Student, Term, User } from "../api/types";
@@ -630,6 +630,17 @@ function NewGradebookDialog({
   const [copyFromId, setCopyFromId] = useState("");
   const [copyAssignments, setCopyAssignments] = useState(true);
   const [shiftDays, setShiftDays] = useState("");
+  // Offered on for a class that has a lesson plan, and off for one that has none.
+  const [followsPlan, setFollowsPlan] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api<{ work: unknown[] }>(`/classes/${classId}/plan/work`)
+      .then((r) => live && setFollowsPlan(r.work.length > 0))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [classId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -641,7 +652,11 @@ function NewGradebookDialog({
     setBusy(true);
     setError(null);
     try {
-      const result = await api<{ gradebook: Gradebook; copied: null | { assignmentsCreated: number; categoriesCreated: number } }>(
+      const result = await api<{
+        gradebook: Gradebook;
+        copied: null | { assignmentsCreated: number; categoriesCreated: number };
+        synced: null | { created: number };
+      }>(
         "/gradebooks",
         {
           method: "POST",
@@ -652,15 +667,18 @@ function NewGradebookDialog({
             copyFromId: copyFromId || undefined,
             copyAssignments,
             shiftDueDatesByDays: shiftDays === "" ? undefined : Number(shiftDays),
+            followsPlan,
           },
         },
       );
 
       const copied = result.copied;
       toast.show(
-        copied
-          ? `Created, preloaded with ${copied.categoriesCreated} categories and ${copied.assignmentsCreated} assignments.`
-          : "Gradebook created.",
+        result.synced
+          ? `Created, with ${result.synced.created} assignments from the lesson plan.`
+          : copied
+            ? `Created, preloaded with ${copied.categoriesCreated} categories and ${copied.assignmentsCreated} assignments.`
+            : "Gradebook created.",
       );
       onCreated();
       navigate(`/gradebooks/${result.gradebook.id}/setup`);
@@ -706,6 +724,24 @@ function NewGradebookDialog({
             ))}
           </select>
         </Field>
+
+        <label className="row" style={{ gap: 8, marginBottom: 4, alignItems: "flex-start" }}>
+          <input
+            type="checkbox"
+            style={{ width: "auto", marginTop: 4 }}
+            checked={followsPlan}
+            onChange={(e) => setFollowsPlan(e.target.checked)}
+          />
+          <span>
+            <strong>Fill it from the lesson plan</strong>
+            <span className="small muted" style={{ display: "block" }}>
+              Every piece of homework and every test in the plan becomes an assignment out of 100, on the
+              day the plan says, and stays in step when the plan changes. Quizzes, participation and
+              anything else you add by hand. Without a template it starts with Homework 20%, Tests &amp;
+              Quizzes 60%, Class Participation 10% and Semester Final 10% (change them in Set up).
+            </span>
+          </span>
+        </label>
 
         <Field
           label="Preload from"
