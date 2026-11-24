@@ -520,6 +520,20 @@ table.list tr:hover td {
   background: rgba(7, 51, 54, 0.03);
 }
 
+table.list tr.clickable {
+  cursor: pointer;
+}
+
+.work-line {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.work-line input {
+  flex: 1;
+  min-width: 0;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
   text-align: right;

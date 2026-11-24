@@ -11,7 +11,15 @@ import {
   itemTitle,
   weekStart,
 } from "../api/plans";
-import type { CalendarYear, PlanDay, PlanItem, PlanItemKind, PlanWorkSummary, SchoolClass } from "../api/types";
+import type {
+  CalendarYear,
+  PlanDay,
+  PlanItem,
+  PlanItemKind,
+  PlanWorkLine,
+  PlanWorkSummary,
+  SchoolClass,
+} from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
 
 /// A class's lesson plan, a week at a time, laid against the school calendar: the calendar
@@ -25,6 +33,7 @@ export function ClassPlan() {
   const [editing, setEditing] = useState<string | null>(null);
   const [savedSentences, setSavedSentences] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [editingWork, setEditingWork] = useState<PlanWorkSummary | null>(null);
 
   const schoolClass = useAsync(
     async () => (await api<{ classes: SchoolClass[] }>("/classes")).classes.find((c) => c.id === classId) ?? null,
@@ -49,18 +58,6 @@ export function ClassPlan() {
     plan.refresh();
     work.refresh();
   };
-
-  async function rename(item: PlanWorkSummary) {
-    const title = window.prompt("Name this piece of work (it changes everywhere it appears):", item.title);
-    if (!title || title.trim() === item.title) return;
-    try {
-      await api(`/classes/${classId}/plan/work/${item.id}`, { method: "PATCH", body: { title } });
-      toast.show("Renamed.");
-      refresh();
-    } catch (caught) {
-      toast.show(errorMessage(caught), "bad");
-    }
-  }
 
   return (
     <div className="stack">
@@ -142,14 +139,14 @@ export function ClassPlan() {
             </thead>
             <tbody>
               {work.data?.work.map((w) => (
-                <tr key={w.id}>
+                <tr key={w.id} className="clickable" onClick={() => setEditingWork(w)}>
                   <td>{w.title}</td>
                   <td>{w.assignedOn ? formatDay(w.assignedOn) : <span className="muted">—</span>}</td>
                   <td>{w.dueOn ? formatDay(w.dueOn) : <span className="muted">—</span>}</td>
                   <td title={w.shown ?? undefined}>{countText(w.count) || <span className="muted">—</span>}</td>
                   <td style={{ textAlign: "right" }}>
-                    <button className="ghost small" onClick={() => rename(w)}>
-                      Rename
+                    <button className="ghost small" aria-label={`Edit ${w.title}`}>
+                      Edit
                     </button>
                   </td>
                 </tr>
@@ -158,6 +155,22 @@ export function ClassPlan() {
           </table>
         )}
       </div>
+
+      {editingWork && (
+        <WorkDialog
+          classId={classId!}
+          work={editingWork}
+          onClose={() => setEditingWork(null)}
+          onGoTo={(date) => {
+            setEditingWork(null);
+            setStart(weekStart(date));
+          }}
+          onSaved={() => {
+            setEditingWork(null);
+            refresh();
+          }}
+        />
+      )}
 
       {exporting && (
         <ExportDialog
@@ -501,6 +514,129 @@ function DayEditor({
 }
 
 /* --- Download as Word -------------------------------------------------------- */
+
+/* --- One piece of work ------------------------------------------------------- */
+
+/// A piece of work, opened from the class's list: its name, and every line that mentions it
+/// (assigned on one day, checked or due on another) with the problems on each. A name change
+/// shows everywhere at once. A check or due line left blank counts everything assigned.
+function WorkDialog({
+  classId,
+  work,
+  onClose,
+  onGoTo,
+  onSaved,
+}: {
+  classId: string;
+  work: PlanWorkSummary;
+  onClose: () => void;
+  onGoTo: (date: string) => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const loaded = useAsync(
+    () => api<{ work: PlanWorkSummary; lines: PlanWorkLine[] }>(`/classes/${classId}/plan/work/${work.id}`),
+    [classId, work.id],
+  );
+  const [title, setTitle] = useState(work.title);
+  const [scopes, setScopes] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  const lines = loaded.data?.lines ?? [];
+  const typed = (line: PlanWorkLine) => scopes[line.id] ?? line.scope ?? "";
+  const changed = lines.filter((line) => typed(line).trim() !== (line.scope ?? "").trim());
+  const renamed = title.trim() !== work.title && title.trim() !== "";
+  const nothingToSave = !renamed && changed.length === 0;
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api(`/classes/${classId}/plan/work/${work.id}`, {
+        method: "PATCH",
+        body: {
+          ...(renamed ? { title } : {}),
+          ...(changed.length ? { lines: changed.map((line) => ({ id: line.id, scope: typed(line).trim() || null })) } : {}),
+        },
+      });
+      toast.show("Saved.");
+      onSaved();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="Edit this work"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button onClick={save} disabled={saving || nothingToSave || loaded.loading}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      <Field label="Name" hint="A new name shows everywhere this work appears.">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Name" maxLength={200} />
+      </Field>
+
+      <h3 style={{ margin: "16px 0 6px" }}>Where it comes up</h3>
+      {loaded.loading && <Spinner />}
+      {loaded.error && <div className="notice error">{loaded.error}</div>}
+      {lines.map((line) => {
+        // A blank check or due line adds up what was assigned, so it is stale once an assignment changes.
+        const assignmentChanged = changed.some((c) => c.kind === "WORK");
+        const edited = changed.includes(line) || (line.kind !== "WORK" && !typed(line).trim() && assignmentChanged);
+        const size = countText(line.count);
+        return (
+          <div key={line.id} className="work-line">
+            <div className="row spread" style={{ gap: 8 }}>
+              <div>
+                <strong>{formatDay(line.date)}</strong> <span className="muted">· {KINDS[line.kind].label}</span>
+              </div>
+              <button className="ghost small" onClick={() => onGoTo(line.date)}>
+                Go to day
+              </button>
+            </div>
+            <div className="row" style={{ gap: 8, marginTop: 4 }}>
+              <input
+                aria-label={`Problems on ${formatDay(line.date)}`}
+                placeholder={line.kind === "WORK" ? "Problems or part: 3–37 odds, 39, 41" : "Leave blank to use everything assigned"}
+                value={typed(line)}
+                onChange={(e) => setScopes({ ...scopes, [line.id]: e.target.value })}
+              />
+              {edited ? (
+                <span className="small muted" style={{ whiteSpace: "nowrap" }}>
+                  counted when saved
+                </span>
+              ) : (
+                size && (
+                  <span className="chip plan-count" title={line.shown ?? undefined}>
+                    {size}
+                  </span>
+                )
+              )}
+            </div>
+            {!edited &&
+              line.warnings.map((warning) => (
+                <div key={warning} className="small plan-warn">
+                  Check the problem list: {warning}.
+                </div>
+              ))}
+          </div>
+        );
+      })}
+      {!loaded.loading && !loaded.error && lines.length === 0 && (
+        <div className="small muted">No line mentions this work any more.</div>
+      )}
+    </Dialog>
+  );
+}
 
 type Choice = "week" | "dates" | "year";
 

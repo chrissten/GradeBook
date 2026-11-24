@@ -437,7 +437,8 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   `lib/planDb.ts`, `lib/calendarDb.ts` (`calendarDays`, what the calendar says over a range),
   `routes/plans.ts` (registered in `app.ts`).
 - Web: `pages/ClassPlan.tsx` on `/classes/:classId/plan` (a week at a time, a day editor with
-  reorder, saved sentences and a work picker, the class's work sets with sizes and dates, rename),
+  reorder, saved sentences and a work picker, the class's work sets with sizes and dates; clicking one opens its name and every line that
+  mentions it, with the problems editable on each),
   `api/plans.ts`, a "Lesson plan" button on the class page.
 - Loaders: `api/scripts/plans/extract_plan.py` and `api/scripts/load-plan.ts` (see README).
 - Verified on a throwaway Postgres (all migrations, 41 API checks across roles, calendar days,

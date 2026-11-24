@@ -520,6 +520,18 @@ export interface PlanDay {
   items: PlanItem[];
 }
 
+/// One line that mentions a piece of work: where it is assigned, checked or due.
+export interface PlanWorkLine {
+  id: string;
+  date: string;
+  kind: PlanItemKind;
+  /// What was typed: the problems for an assignment, an override for a check or due date.
+  scope: string | null;
+  shown: string | null;
+  count: number | null;
+  warnings: string[];
+}
+
 export interface PlanWorkSummary {
   id: string;
   title: string;

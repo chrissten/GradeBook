@@ -169,9 +169,48 @@ export interface WorkView {
   shown: string | null;
   /// The first day it was assigned, if it was.
   assignedOn: string | null;
-  /// The day it is due, if a line says so.
+  /// The day it is due, if a line says so: its "Due" line, or else the day it is checked.
   dueOn: string | null;
   uses: number;
+}
+
+export interface WorkLineView {
+  id: string;
+  date: string;
+  kind: PlanItemKind;
+  /// What was typed: which problems for an assignment, an override for a check or due date.
+  scope: string | null;
+  /// The problems as shown and how many, as on the day itself.
+  shown: string | null;
+  count: number | null;
+  warnings: string[];
+}
+
+/// Every line that mentions one work set, in date order: where it is assigned, checked and
+/// due. Null if the class has no such work.
+export async function workLines(sectionId: string, workId: string): Promise<WorkLineView[] | null> {
+  const work = await prisma.planWork.findFirst({
+    where: { id: workId, sectionId },
+    include: { items: { include: { day: { select: { date: true } } } } },
+  });
+  if (!work) return null;
+  const assigned = work.items.filter((i) => i.kind === "WORK").map((i) => i.scope);
+  return work.items
+    .map((item) => {
+      const size = itemSize(item, assigned);
+      return {
+        id: item.id,
+        date: formatDay(item.day.date),
+        position: item.position,
+        kind: item.kind,
+        scope: item.scope,
+        shown: size.shown,
+        count: size.count,
+        warnings: item.scope ? problemListWarnings(item.scope) : [],
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.position - b.position)
+    .map(({ position: _position, ...line }) => line);
 }
 
 /// The work sets of a class, with what each adds up to and where it appears.
@@ -194,7 +233,9 @@ export async function listWork(sectionId: string): Promise<WorkView[]> {
       count: numbers.length || null,
       shown: numbers.length ? formatProblems(numbers) : null,
       assignedOn: dates("WORK")[0] ?? null,
-      dueOn: dates("DUE")[0] ?? null,
+      // Geometry and Algebra never write "Due"; they check the work in class ("Independent
+      // work check"), and that day is when it is due.
+      dueOn: dates("DUE")[0] ?? dates("CHECK")[0] ?? null,
       uses: work.items.length,
     };
   });

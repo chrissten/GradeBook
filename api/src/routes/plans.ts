@@ -7,7 +7,7 @@ import { badRequest, notFound } from "../lib/errors.js";
 import { addDays, weekStart } from "../lib/calendar.js";
 import { parseDay, todayIn } from "../lib/attendance.js";
 import { PLAN_ITEM_KINDS, cleanTitle } from "../lib/plans.js";
-import { listWork, loadPlan, savePlanDay } from "../lib/planDb.js";
+import { listWork, loadPlan, savePlanDay, workLines } from "../lib/planDb.js";
 import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
@@ -43,6 +43,16 @@ const workSchema = z.object({
   assignedOn: z.string().nullable(),
   dueOn: z.string().nullable(),
   uses: z.number(),
+});
+
+const workLineSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  kind,
+  scope: z.string().nullable(),
+  shown: z.string().nullable(),
+  count: z.number().nullable(),
+  warnings: z.array(z.string()),
 });
 
 /// A range the plan screen will ask for at once: a few weeks, or a whole year for a loader.
@@ -197,29 +207,75 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  const workWithLines = z.object({ work: workSchema, lines: z.array(workLineSchema) });
+
+  async function readWork(sectionId: string, workId: string) {
+    const [work, lines] = await Promise.all([listWork(sectionId), workLines(sectionId, workId)]);
+    const found = work.find((w) => w.id === workId);
+    if (!found || !lines) throw notFound("Work");
+    return { work: found, lines };
+  }
+
+  app.get(
+    "/classes/:id/plan/work/:workId",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "One work set and every line that mentions it",
+        description: "Where it is assigned, checked and due, in date order, with the problems typed on each.",
+        security: [{ bearerAuth: [] }],
+        params: idParam.extend({ workId: z.string().uuid() }),
+        response: { 200: workWithLines, 403: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      requireStaff(request.caller);
+      await requireSection(request.caller, request.params.id);
+      return readWork(request.params.id, request.params.workId);
+    },
+  );
+
   app.patch(
     "/classes/:id/plan/work/:workId",
     {
       schema: {
         tags: ["plans"],
-        summary: "Rename a work set everywhere it appears",
+        summary: "Rename a work set and change the problems on any of its lines",
+        description:
+          "`title` renames it everywhere it appears. `lines` sets the problems (`scope`) of lines that belong to this work, by id; a blank scope on a check or due line means everything assigned. All of it or none.",
         security: [{ bearerAuth: [] }],
         params: idParam.extend({ workId: z.string().uuid() }),
-        body: z.object({ title: z.string().min(1) }),
-        response: { 200: workSchema, 400: errorSchema, 403: errorSchema, 404: errorSchema, 409: errorSchema },
+        body: z
+          .object({
+            title: z.string().min(1).optional(),
+            lines: z.array(z.object({ id: z.string().uuid(), scope: z.string().nullable() })).max(500).optional(),
+          })
+          .refine((body) => body.title !== undefined || body.lines !== undefined, "Nothing to change"),
+        response: { 200: workWithLines, 400: errorSchema, 403: errorSchema, 404: errorSchema, 409: errorSchema },
       },
     },
     async (request) => {
-      await requireSection(request.caller, request.params.id, { write: true });
-      const title = cleanTitle(request.body.title);
-      if (!title || title.length > 200) throw badRequest("Give it a name of up to 200 characters");
-      const found = await prisma.planWork.findFirst({
-        where: { id: request.params.workId, sectionId: request.params.id },
-      });
+      const { id: sectionId, workId } = request.params;
+      await requireSection(request.caller, sectionId, { write: true });
+      const found = await prisma.planWork.findFirst({ where: { id: workId, sectionId } });
       if (!found) throw notFound("Work");
-      await prisma.planWork.update({ where: { id: found.id }, data: { title } });
-      const work = (await listWork(request.params.id)).find((w) => w.id === found.id);
-      return work!;
+
+      const title = request.body.title === undefined ? null : cleanTitle(request.body.title);
+      if (title !== null && (!title || title.length > 200)) throw badRequest("Give it a name of up to 200 characters");
+
+      const lines = request.body.lines ?? [];
+      const ids = [...new Set(lines.map((l) => l.id))];
+      if (ids.length !== lines.length) throw badRequest("A line is listed twice");
+      const mine = await prisma.planItem.count({ where: { id: { in: ids }, workId } });
+      if (mine !== ids.length) throw badRequest("A line does not belong to this work");
+      const scopes = lines.map((l) => ({ id: l.id, scope: l.scope?.trim() || null }));
+      if (scopes.some((l) => l.scope && l.scope.length > 500)) throw badRequest("The problems are too long");
+
+      await prisma.$transaction([
+        ...(title !== null && title !== found.title ? [prisma.planWork.update({ where: { id: workId }, data: { title } })] : []),
+        ...scopes.map((l) => prisma.planItem.update({ where: { id: l.id }, data: { scope: l.scope } })),
+      ]);
+      return readWork(sectionId, workId);
     },
   );
 
