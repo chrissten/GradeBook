@@ -1,0 +1,56 @@
+{
+  "$schema": "../docs/plan-format/lesson-plan.schema.json",
+  "format": "dia-lesson-plan",
+  "version": 1,
+  "class": "REPLACE ME: the class's name",
+  "teacher": "REPLACE ME",
+  "schoolYear": "2026-2027",
+  "source": "A blank starting point: the first spring week (17), in the rhythm of the fall plans. Replace every <angle bracket> and delete what does not apply.",
+  "notes": "Mon, Wed, Fri are at home (independent work); Tue, Thu are on campus. The titles of work must be written the same way every time. See docs/plan-format/README.md.",
+  "days": [
+    {
+      "week": 17,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        { "kind": "WORK", "work": "<Chapter 1 Lesson 1 Exercises>", "scope": "<1, 3, 5, 9-21>", "notes": [] },
+        { "kind": "READ", "text": "<Preview Chapter 1 Summary>", "notes": [] }
+      ]
+    },
+    {
+      "week": 17,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        { "kind": "ACTIVITY", "text": "Memory work", "notes": [] },
+        { "kind": "TOPIC", "text": "<Chapter 1 Lesson 2>", "notes": [] },
+        { "kind": "CHECK", "work": "<Chapter 1 Lesson 1 Exercises>", "notes": [] }
+      ]
+    },
+    {
+      "week": 17,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        { "kind": "WORK", "work": "<Chapter 1 Lesson 2 Exercises>", "scope": "<1-20>", "notes": [] }
+      ]
+    },
+    {
+      "week": 17,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        { "kind": "TOPIC", "text": "<Chapter 1 Lesson 3>", "notes": [] },
+        { "kind": "CHECK", "work": "<Chapter 1 Lesson 2 Exercises>", "notes": [] }
+      ]
+    },
+    {
+      "week": 17,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        { "kind": "WORK", "work": "<Chapter 1 Lesson 3 Exercises>", "scope": "<1-15>", "notes": [] }
+      ]
+    }
+  ]
+}

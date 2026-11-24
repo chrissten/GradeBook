@@ -1,0 +1,1497 @@
+{
+  "$schema": "../../docs/plan-format/lesson-plan.schema.json",
+  "format": "dia-lesson-plan",
+  "version": 1,
+  "class": "Introductory Physics",
+  "teacher": "Chris Stehno",
+  "schoolYear": "2026-2027",
+  "source": "Fall semester plan, read from Introductory Physics - Mr Stehno.docx and loaded into the gradebook on 2026-11-24",
+  "days": [
+    {
+      "date": "2026-10-05",
+      "week": 7,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 3 Exercises Newton’s Second Law",
+          "scope": "9-14",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Chapter 3 Sections 3.2.3 - 3.2.6",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Appendix C3, Experiment 2, The Soul of Motion, pp. 349 - 353",
+          "notes": [
+            "(do not read the Alternate Experimental Method)"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print, read, and bring to class: Student InstructionsThe Soul of Motion lab",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-06",
+      "week": 7,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 3 Sections 3.2.3 - 3.2.6",
+          "notes": []
+        },
+        {
+          "kind": "ACTIVITY",
+          "text": "Pre-lab discussion",
+          "notes": [
+            "Discuss lab notebook requirements"
+          ]
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Instruction SLRH Ch. 7 Preparing Tables, Graphs, and Figures",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-07",
+      "week": 7,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 3 Sections 3.2.3 - 3.2.6",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Ch. 3 Newton's Laws of Motion Study Questions",
+          "scope": "1-8",
+          "notes": [
+            "No checking at home: we will discuss it in class."
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Reread: Student Instructions The Soul of Motion lab",
+          "notes": [
+            "Experiment 2 by completing lab notebook pre-lab requirements"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-10-08",
+      "week": 7,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Lab 2, Experiment 2, The Soul of Motion Experiment",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-09",
+      "week": 7,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Do You Know ..... Where is Isaac Newton's tomb?, pg. 83",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Notes from class instruction on SLRH Ch. 7, Preparing Tables, Graphs, and Figures",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "SLRH Chapter 5 sections: Heading, Abstract, and Purpose",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the heading and purpose sections of the lab report",
+          "notes": [
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-10-12",
+      "week": 8,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Chapter 4 Sections 4.1 - 4.2",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "SLRH Chapter 5 sections: Background and Procedure",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the background and procedure sections of your lab report",
+          "notes": [
+            "Refer to page 351 of your textbook for important considerations",
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 4",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-13",
+      "week": 8,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4 Sections 4.1 - 4.2",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 3 motion problems and study questions",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Weekly Review Guide 4",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-14",
+      "week": 8,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Chapter 4 Sections 4.1 - 4.2",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Chapter 3 memory work (flash cards) and study questions",
+          "notes": [
+            "Work each problem in the Weekly Review Guide again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 4",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-15",
+      "week": 8,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 3 Test",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 4",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-16",
+      "week": 8,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Chapter 4 Section 4.3.1 - 4.3.2",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Chapter 4 Energy Study Questions",
+          "scope": "1-4",
+          "notes": [
+            "No checking at home: we will discuss it in class."
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "SLRH Chapter 5 sections: Results and Discussion",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the results and discussion sections of your lab report",
+          "notes": [
+            "Refer to page 351 of your textbook for important considerations",
+            "Apply significant figures to your results",
+            "Graph(s) should accompany the data in your report",
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-10-19",
+      "week": 9,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "PREPARE",
+          "text": "Classroom Energy Computation Examples, pg. 104 #1-6",
+          "notes": [
+            "Set up the examples in your notebook and complete steps 1 and 2 of the universal problem solving method for each"
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "SLRH Chapter 5 sections: Conclusions and References",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the conclusion and references sections of your lab report. Finalize and print your report so you can submit it tomorrow",
+          "notes": [
+            "Refer to page 351 of your textbook for important considerations",
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print and preview: Weekly Review Guide 5",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-20",
+      "week": 9,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4 Energy: Section 4.3.1 - 4.3.2",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Lab Report 2",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-21",
+      "week": 9,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 4 Energy: Section 4.3.1 - 4.3.2",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 4 Energy: Section 4.3.3 - 4.3.5",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Ch. 4 Energy: Calculation Set 1, pg. 105",
+          "scope": "1-8",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Appendix C3, Experiment 3, The Hot Wheels Experiment",
+          "notes": []
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print, read, and bring to class: Student Instructions The Hot Wheels Lab",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-22",
+      "week": 9,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4 Section 4.3.3 - 4.3.5",
+          "notes": []
+        },
+        {
+          "kind": "ACTIVITY",
+          "text": "Pre-lab discussion",
+          "notes": [
+            "Discuss lab notebook requirements"
+          ]
+        },
+        {
+          "kind": "CHECK",
+          "work": "Ch. 4 Energy: Calculation Set 1, pg. 105",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-23",
+      "week": 9,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Chapter 4 Section 4.3.3 - 4.3.5",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Chapter 4 Energy Examples 4.1 - 4.2",
+          "notes": [
+            "Work each example again without looking at the textbook. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Do You Know ..... Why are the pendulums in clocks? pg. 107",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 5",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-26",
+      "week": 10,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 4 Energy Examples 4.5 - 4.7",
+          "notes": [
+            "Work each example again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Energy Calculation Set 2, pp. 105 -106",
+          "scope": "1-2",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 6",
+          "scope": null,
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "For the upcoming lab: Experiment 3 by completing lab notebook pre-lab requirements",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-27",
+      "week": 10,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Lab 3, Experiment 3, The Hot Wheels Experiment",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Pre-lab notebook setup",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "ACTIVITY",
+          "text": "Chapter 4 Review: Energy Review questions and problems. Discussion as class",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Energy Calculation Set 2, pp. 105 -106",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Weekly Review Guide 5",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-28",
+      "week": 10,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Weekly Review Guide 6",
+          "notes": [
+            "Work each problem again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Energy Calculation Set 3, pg. 106",
+          "scope": "1-5",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Chapter 5 Section 5.1: Defining Momentum",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "SLRH Chapter 5 sections: Heading, Abstract, Purpose, and Background",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the heading, purpose, and background sections of the lab report",
+          "notes": [
+            "Refer to page 355 of your textbook for important considerations specially regarding the background section",
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print, read, and bring to class: Student Instructions The Hot Wheels Lab",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-29",
+      "week": 10,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 5 Section 5.1 Defining Momentum and Section 5.2 Conservation of Momentum",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Energy Calculation Set 3, pg. 106",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Weekly Review Guide 6",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-30",
+      "week": 10,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Chapter 5 Section 5.1 Definition of Momentum",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Ch. 5 Exercises Basic Momentum Comp., pg. 122",
+          "scope": "1-5",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the procedure and results sections of your lab report",
+          "notes": [
+            "Refer to page 355 of your textbook for important considerations",
+            "Apply significant figures to your results",
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-02",
+      "week": 11,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4 Test Review",
+          "scope": null,
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Chapter 4 Memory work (flash cards)",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "SLRH Ch. 5 sections: Discussion, Conclusions, and References",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the discussion, conclusion, and references sections of your lab report",
+          "notes": [
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print and preview: Weekly Review Guide 7",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-03",
+      "week": 11,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 4 Test",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Ch. 5 Exercises Basic Momentum Comp., pg. 122",
+          "scope": "1-5",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-04",
+      "week": 11,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Ch. 5 Section 5.2 Conservation of Momentum",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Ch. 5 Exercises Basic Momentum Comp., pg. 122",
+          "scope": "6-10",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 7",
+          "scope": null,
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WRITE",
+          "text": "Finalize and print your lab report so you can submit it tomorrow",
+          "notes": []
+        },
+        {
+          "kind": "PREPARE",
+          "text": "For the upcoming lab: Experiment 3 by completing lab notebook pre-lab requirements",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-05",
+      "week": 11,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 5 Section 5.2 Conservation of Momentum",
+          "notes": []
+        },
+        {
+          "kind": "ACTIVITY",
+          "text": "Lab 3, Experiment 3, The Hot Wheels Experiment",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Pre-lab notebook setup",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Ch. 5 Exercises Basic Momentum Comp., pg. 122",
+          "scope": "6-10",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Lab Report 3",
+          "scope": null,
+          "notes": [
+            "Moved to week 13 Thursday"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-06",
+      "week": 11,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 5 Section 5.2 Conservation of Momentum",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Conservation of Momentum Computations, pg. 123",
+          "scope": "1-4",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 7",
+          "scope": null,
+          "notes": [
+            "If not completed yet",
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the heading, purpose, and background sections of the lab report",
+          "notes": [
+            "Refer to page 355 of your textbook for important considerations specially regarding the background section",
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-09",
+      "week": 12,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Conservation of Momentum Computations, pg. 123",
+          "scope": "5-8",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 5 Section 5.3 Momentum and Newton's Law of Motion",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print and preview: Weekly Review Guide 8",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the procedure and results sections of your lab report",
+          "notes": [
+            "Refer to page 355 of your textbook for important considerations",
+            "Apply significant figures to your results",
+            "Be sure to follow the method recommended in the SLRH"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "week": 12,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 5 Section 5.3 Momentum and Newton's Law of Motion",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Conservation of Momentum Computations, pg. 123",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Weekly Review Guide 7",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-11",
+      "week": 12,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 5 Section 5.3 Momentum and Newton's Law of Motion",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Momentum Study Questions, pg. 124",
+          "scope": "1-9",
+          "notes": [
+            "No checking at home: we will discuss it in class."
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 8",
+          "scope": "first half",
+          "notes": []
+        },
+        {
+          "kind": "WRITE",
+          "text": "Write the discussion, conclusion, and references sections of your lab report",
+          "notes": [
+            "Be sure to follow the method recommended in the SLRH",
+            "Apply any feedback or correction from your teacher on your previous lab report to this one",
+            "Share document with your teacher for feedback before final report is submitted"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-12",
+      "week": 12,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 5 Section 5.3 Momentum and Newton's Law of Motion",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Momentum Study Questions, pg. 124",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "week": 12,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Do You Know ..... What is a hydraulic jump? pg. 125",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 5 Examples 5.1 - 5.3",
+          "notes": [
+            "Work each example again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 8",
+          "scope": "second half",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-16",
+      "week": 13,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 5 Examples 5.4 - 5.6",
+          "notes": [
+            "Work each example again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Chapter 4 Test Review",
+          "scope": null,
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Chapter 5 memory work (flash cards) and study questions",
+          "notes": [
+            "Work each problem in the Weekly Review Guide again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print and preview: Weekly Review Guide 9",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "week": 13,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 5 Test",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 8",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 4 Test Review",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "week": 13,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Ch. 6 Section 6.1 Atoms and Molecules",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 6 Section 6.2 The History of Atomic Models",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 9",
+          "scope": "first half",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WRITE",
+          "text": "Finalize and print your lab report so you can submit it Thursday",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-19",
+      "week": 13,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 6 Section 6.1 Atoms and Molecules",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 6 Section 6.2 The History of Atomic Models",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Work as a class atomic model study questions (1 - 3)",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 9",
+          "scope": "first half",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Lab Report 3",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "week": 13,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 6 Section 6.1 Atoms and Molecules",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 6 Section 6.2 The History of Atomic Models",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Atomic Model Study Questions, pg. 155",
+          "scope": "1-3",
+          "notes": [
+            "No checking at home: we will discuss it in class.",
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Volume Mass and Weight Exercises, pg. 155",
+          "scope": "1-10",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 9",
+          "scope": "second half",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "week": 14,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Volume Mass and Weight Exercises, pg. 155",
+          "scope": "11-20",
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 6 Section 6.3 Volume and Density",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print and preview: Weekly Review Guide 10",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "week": 14,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 6 Section 6.3 Volume and Density",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Atomic Model Study Questions, pg. 155",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Volume Mass and Weight Exercises, pg. 155",
+          "scope": "1-10",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 9",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "week": 14,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 6 Section 6.3 Volume and Density",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 6 Section 6.4 Types of Substances",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 6 Section 6.5 Phases and Phases Changes",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Chapter 6 Density Exercises, pg. 156",
+          "scope": "1-6",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 10",
+          "scope": "first half",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "week": 14,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 6 Section 6.4 Types of Substances",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Ch. 6 Section 6.5 Phases and Phases Changes",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 6 Density Exercises, pg. 156",
+          "scope": "1-6",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 10",
+          "scope": "first half",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "week": 14,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 6 Section 6.4 Types of Substances",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Ch. 6 Section 6.5 Phases and Phases Changes",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Chapter 6 Density Exercises, pg. 156",
+          "scope": "7-13",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 10",
+          "scope": "second half",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "week": 15,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Ch. 6 Substance Study Questions, pg. 157",
+          "scope": "1-3",
+          "notes": [
+            "No checking at home: we will discuss it in class."
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Weekly Review Guide 10",
+          "notes": [
+            "Work each problem again without looking at any notes. Make corrections, identify errors and contact your teacher if these problems are still difficult"
+          ]
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Print and preview: Weekly Review Guide 11",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "week": 15,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Ch. 6 Phase of Matter Study Questions, pg. 157",
+          "scope": "1-2",
+          "notes": [
+            "No checking at home: we will discuss it in class.",
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Fall Semester Final Preparation Guide",
+          "scope": null,
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help"
+          ]
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 11",
+          "scope": "first half",
+          "notes": []
+        },
+        {
+          "kind": "PREPARE",
+          "text": "Homework to be submitted on Thursday",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "week": 15,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Chapters 1 - 6 class review",
+          "notes": [
+            "Assign small study groups and work on problem solving and time management skills"
+          ]
+        },
+        {
+          "kind": "ACTIVITY",
+          "text": "Fall Semester Final Preparation Guide",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 6 Density Exercises, pg. 156",
+          "scope": "7-13",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Ch. 6 Substance Study Questions, pg. 157",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Ch. 6 Phase of Matter Study Questions, pg. 157",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 10",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "week": 15,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Do You Know ..... What causes the crystal structure of ice. pg. 154",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Fall Semester Final Preparation Guide",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 11",
+          "scope": "second half",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "week": 16,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Weekly Review Guide 12",
+          "scope": null,
+          "notes": [
+            "Check your answers and make corrections. Contact your teacher if you still need help",
+            "Bring questions about any remaining challenging concepts for class discussion and review before final exam"
+          ]
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Study for your final exam on Thursday",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "week": 16,
+      "weekday": 2,
+      "noClass": "Final exams",
+      "items": []
+    },
+    {
+      "date": "2026-12-16",
+      "week": 16,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Fall Semester Final Preparation Guide",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "All flash cards",
+          "notes": []
+        },
+        {
+          "kind": "REVIEW",
+          "text": "Weekly review guides 11 and 12",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "week": 16,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Fall Semester Physics Final",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 11",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Weekly Review Guide 12",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "week": 16,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Ch. 7 Section 7.1 Measuring Temperature",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        },
+        {
+          "kind": "READ",
+          "text": "Ch. 7 Section 7.2 Heat and Heat Transfer",
+          "notes": [
+            "Take notes for class discussion and make flashcards."
+          ]
+        }
+      ]
+    }
+  ]
+}

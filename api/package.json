@@ -14,7 +14,12 @@
     "prisma:seed": "prisma db seed",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts",
-    "demo": "tsx scripts/demo.mjs"
+    "demo": "tsx scripts/demo.mjs",
+    "plan:check": "tsx scripts/plan-check.ts",
+    "plan:load": "tsx scripts/load-plan.ts",
+    "plan:export": "tsx scripts/plan-export.ts",
+    "plan:schema": "tsx scripts/plan-schema.ts",
+    "plan:calendar": "tsx scripts/plan-calendar.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -49,6 +54,7 @@
     "jszip": "^3.10.2",
     "pino-pretty": "^13.0.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "zod-to-json-schema": "^3.25.2"
   }
 }

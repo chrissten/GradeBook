@@ -542,6 +542,21 @@ export interface PlanWorkLine {
   warnings: string[];
 }
 
+/// What loading a plan file did, or would do.
+export interface PlanImportResult {
+  written: boolean;
+  dayCount: number;
+  lines: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  skipped: string[];
+  warnings: string[];
+  mismatches: string[];
+  observations: string[];
+  plannedDays: number | null;
+  works: number | null;
+}
+
 /// A gradebook assignment a gradebook that follows the plan made from a piece of work.
 export interface PlanWorkAssignment {
   id: string;

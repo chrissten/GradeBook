@@ -20,3 +20,7 @@ docs/LOGINS.md
 
 # Temp file from the head of school
 Gradebook Wishlist.docx
+
+# Drafts and other teachers' plans for the planning kit stay local until moved out.
+planning/work/*
+!planning/work/README.md

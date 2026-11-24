@@ -9,6 +9,8 @@ import { parseDay, todayIn } from "../lib/attendance.js";
 import { PLAN_ITEM_KINDS } from "../lib/plans.js";
 import { editWork, listWork, loadPlan, savePlanDay, workLines } from "../lib/planDb.js";
 import { syncPlanGradebooks } from "../lib/planGradebook.js";
+import { buildPlanFile, parsePlanFile } from "../lib/planFile.js";
+import { importPlanFile } from "../lib/planImport.js";
 import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
@@ -53,6 +55,23 @@ const workAssignmentSchema = z.object({
   gradebookId: z.string(),
   gradebookName: z.string(),
   termName: z.string().nullable(),
+});
+
+const importResultSchema = z.object({
+  /// False for a preview; true once the days are written.
+  written: z.boolean(),
+  /// How many lesson days the file fills, and how many lines are on them.
+  dayCount: z.number(),
+  lines: z.number(),
+  firstDate: z.string().nullable(),
+  lastDate: z.string().nullable(),
+  skipped: z.array(z.string()),
+  warnings: z.array(z.string()),
+  mismatches: z.array(z.string()),
+  observations: z.array(z.string()),
+  /// After a write: how many days and pieces of work the class has in all.
+  plannedDays: z.number().nullable(),
+  works: z.number().nullable(),
 });
 
 const workLineSchema = z.object({
@@ -169,6 +188,91 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
           `attachment; filename="${planFileName(section.name, addDays(first, 1), addDays(last, -1))}"`,
         )
         .send(doc.buffer);
+    },
+  );
+
+  app.get(
+    "/classes/:id/plan/export.json",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "A class's plan as a plan file (JSON), to edit outside the app and load back",
+        description:
+          "The lesson plan file format (docs/plan-format/): every lesson day in the range that has lines or a \"no class\" reason, with its date, week and weekday. The same file can be loaded back into any class with `POST /classes/:id/plan/import`. Readable by anyone who can read the class's plan.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        querystring: z.object({ from: day, to: day }),
+        produces: ["application/json"],
+      },
+    },
+    async (request, reply) => {
+      const { from, to } = request.query;
+      checkRange(from, to);
+      const section = await requireSection(request.caller, request.params.id);
+      const [days, teachers, year] = await Promise.all([
+        loadPlan(request.caller.schoolId, section.id, from, to),
+        prisma.sectionTeacher.findMany({
+          where: { sectionId: section.id },
+          include: { teacher: { select: { firstName: true, lastName: true } } },
+          orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+        }),
+        prisma.schoolYear.findFirst({
+          where: { schoolId: request.caller.schoolId, firstDay: { lte: parseDay(to) }, lastDay: { gte: parseDay(from) } },
+          select: { name: true },
+        }),
+      ]);
+      const file = buildPlanFile(days, {
+        className: section.name,
+        teacher: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`).join(", ") || undefined,
+        schoolYear: year?.name,
+      });
+      if (file.days.length === 0) throw badRequest(`Nothing is planned between ${from} and ${to} yet`);
+
+      return reply
+        .header("content-type", "application/json; charset=utf-8")
+        .header(
+          "content-disposition",
+          `attachment; filename="${planFileName(section.name, from, to).replace(/\.docx$/, ".plan.json")}"`,
+        )
+        .send(JSON.stringify(file, null, 2) + "\n");
+    },
+  );
+
+  app.post(
+    "/classes/:id/plan/import",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "Load a plan file into a class, or preview what loading it would do",
+        description:
+          "`file` is a lesson plan file (docs/plan-format/). With `write` false (the default) nothing changes and the answer says which days it fills, which it cannot (a closure, a week that is not on the calendar), and what is worth a second look. With `write` true it replaces each day the file names, all of them or none, and leaves every other day alone. Only the class's teachers and administrators.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        body: z.object({ file: z.unknown(), write: z.boolean().default(false) }),
+        response: { 200: importResultSchema, 400: errorSchema, 403: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const { id: sectionId } = request.params;
+      await requireSection(request.caller, sectionId, { write: true });
+      const parsed = parsePlanFile(request.body.file);
+      if (!parsed.file) throw badRequest(`That is not a lesson plan file. ${parsed.errors.join("; ")}`);
+
+      const result = await importPlanFile(request.caller.schoolId, sectionId, parsed.file, request.body.write);
+      if (result.written) await syncGradebooks(sectionId);
+      return {
+        written: result.written,
+        dayCount: result.days.length,
+        lines: result.lines,
+        firstDate: result.days[0]?.date ?? null,
+        lastDate: result.days[result.days.length - 1]?.date ?? null,
+        skipped: result.skipped,
+        warnings: result.warnings,
+        mismatches: result.mismatches,
+        observations: result.observations,
+        plannedDays: result.plannedDays,
+        works: result.works,
+      };
     },
   );
 

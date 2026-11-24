@@ -15,6 +15,7 @@ import type {
   CalendarYear,
   PlanDay,
   PlanItem,
+  PlanImportResult,
   PlanItemKind,
   PlanWorkAssignment,
   PlanWorkLine,
@@ -34,6 +35,7 @@ export function ClassPlan() {
   const [editing, setEditing] = useState<string | null>(null);
   const [savedSentences, setSavedSentences] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [editingWork, setEditingWork] = useState<{ id: string; title: string } | null>(null);
   /// `?work=<id>` opens a piece of work and `?date=<day>` goes to that week, so the gradebook (and a
   /// link anywhere else) can land on exactly what it means.
@@ -104,7 +106,10 @@ export function ClassPlan() {
             value={addDays(start, 1)}
             onChange={(e) => e.target.value && setStart(weekStart(e.target.value))}
           />
-          <button onClick={() => setExporting(true)}>Download Word</button>
+          <button className="secondary" onClick={() => setImporting(true)}>
+            Import plan file
+          </button>
+          <button onClick={() => setExporting(true)}>Download…</button>
         </div>
       </div>
 
@@ -182,6 +187,18 @@ export function ClassPlan() {
           }}
           onSaved={() => {
             setEditingWork(null);
+            refresh();
+          }}
+        />
+      )}
+
+      {importing && (
+        <ImportDialog
+          classId={classId!}
+          onClose={() => setImporting(false)}
+          onLoaded={(first) => {
+            setImporting(false);
+            if (first) setStart(weekStart(first));
             refresh();
           }}
         />
@@ -761,7 +778,140 @@ function WorkDialog({
   );
 }
 
+/* --- Loading a plan file ----------------------------------------------------- */
+
+/// A plan file (the format in docs/plan-format/) loaded into this class: choose the file, see
+/// what loading it would do (which days it fills, which it cannot and why, what is worth a second
+/// look), then load it. Loading replaces the days the file names and leaves every other day alone.
+function ImportDialog({
+  classId,
+  onClose,
+  onLoaded,
+}: {
+  classId: string;
+  onClose: () => void;
+  onLoaded: (firstDate: string | null) => void;
+}) {
+  const toast = useToast();
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [file, setFile] = useState<unknown>(null);
+  const [preview, setPreview] = useState<PlanImportResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+
+  async function choose(picked: File | undefined) {
+    setPreview(null);
+    setError(null);
+    setFile(null);
+    if (!picked) return;
+    setFileName(picked.name);
+    setWorking(true);
+    try {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await picked.text());
+      } catch {
+        throw new Error("That file is not JSON. A plan file is a .json file, such as one downloaded from this page.");
+      }
+      setFile(parsed);
+      setPreview(
+        await api<PlanImportResult>(`/classes/${classId}/plan/import`, { method: "POST", body: { file: parsed, write: false } }),
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function load() {
+    setWorking(true);
+    try {
+      const result = await api<PlanImportResult>(`/classes/${classId}/plan/import`, {
+        method: "POST",
+        body: { file, write: true },
+      });
+      toast.show(`Loaded ${result.dayCount} days.`);
+      onLoaded(result.firstDate);
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setWorking(false);
+    }
+  }
+
+  const list = (title: string, items: string[], tone?: "warn") =>
+    items.length > 0 && (
+      <details style={{ marginTop: 8 }} open={tone === "warn" || items.length <= 3}>
+        <summary>
+          {title} · {items.length}
+        </summary>
+        <ul className="small" style={{ margin: "6px 0 0 18px", padding: 0 }}>
+          {items.slice(0, 40).map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+          {items.length > 40 && <li className="muted">…and {items.length - 40} more</li>}
+        </ul>
+      </details>
+    );
+
+  return (
+    <Dialog
+      title="Import a plan file"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button onClick={load} disabled={working || !preview || preview.dayCount === 0}>
+            {working ? "Working…" : preview ? `Load ${preview.dayCount} days` : "Load"}
+          </button>
+        </>
+      }
+    >
+      <div className="small muted" style={{ marginBottom: 12 }}>
+        A plan file is what <strong>Download</strong> gives you with the plan file option, or one written
+        outside the app. Nothing changes until you press Load, and loading replaces whatever is planned on
+        the days the file names. Other days stay as they are.
+      </div>
+      <input
+        type="file"
+        accept=".json,application/json"
+        aria-label="Plan file"
+        onChange={(e) => void choose(e.target.files?.[0])}
+      />
+      {error && (
+        <div className="notice error" style={{ marginTop: 12 }}>
+          {error}
+        </div>
+      )}
+      {preview && (
+        <div style={{ marginTop: 14 }}>
+          <div>
+            <strong>{fileName}</strong>
+          </div>
+          <div style={{ marginTop: 4 }}>
+            {preview.dayCount === 0 ? (
+              "Nothing in it can be loaded."
+            ) : (
+              <>
+                Fills <strong>{preview.dayCount}</strong> lesson days ({formatDay(preview.firstDate!)} to{" "}
+                {formatDay(preview.lastDate!)}) with {preview.lines} lines.
+              </>
+            )}
+          </div>
+          {list("Cannot be loaded, left out", preview.skipped, preview.skipped.length ? "warn" : undefined)}
+          {list("Worth a second look in a problem list", preview.warnings, "warn")}
+          {list("Counts that disagree with the document it came from", preview.mismatches, "warn")}
+          {list("Worth knowing", preview.observations)}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
 type Choice = "week" | "dates" | "year";
+type Format = "word" | "file";
 
 /// The plan as a Word document to hand to students and families: the week on screen, a stretch
 /// of weeks, or the whole school year. The server leaves out weeks with no school or nothing
@@ -782,6 +932,7 @@ function ExportDialog({
   const monday = addDays(start, 1);
   const friday = addDays(start, 5);
   const [choice, setChoice] = useState<Choice>("week");
+  const [format, setFormat] = useState<Format>("word");
   const [from, setFrom] = useState(monday);
   const [to, setTo] = useState(addDays(start, 26));
   const [working, setWorking] = useState(false);
@@ -796,9 +947,12 @@ function ExportDialog({
   async function go() {
     setWorking(true);
     try {
+      const stem = `${className.replace(/[^a-z0-9]+/gi, "-")}-lesson-plan`;
       await download(
-        `/classes/${classId}/plan/export.docx?from=${first}&to=${last}`,
-        `${className.replace(/[^a-z0-9]+/gi, "-")}-lesson-plan.docx`,
+        format === "word"
+          ? `/classes/${classId}/plan/export.docx?from=${first}&to=${last}`
+          : `/classes/${classId}/plan/export.json?from=${first}&to=${last}`,
+        format === "word" ? `${stem}.docx` : `${stem}.plan.json`,
       );
       onClose();
     } catch (caught) {
@@ -823,7 +977,7 @@ function ExportDialog({
 
   return (
     <Dialog
-      title="Download as Word"
+      title="Download the plan"
       onClose={onClose}
       footer={
         <>
@@ -836,10 +990,39 @@ function ExportDialog({
         </>
       }
     >
-      <div className="small muted" style={{ marginBottom: 12 }}>
-        One page for each week, Monday to Friday, ready to print or send. Weeks with no school, or
-        with nothing planned yet, are left out. You can open it in Word and change anything before
-        you share it.
+      <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
+        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          <input
+            type="radio"
+            name="export-format"
+            style={{ width: "auto", marginTop: 4 }}
+            checked={format === "word"}
+            onChange={() => setFormat("word")}
+          />
+          <span>
+            <strong>Word document</strong>
+            <span className="small muted" style={{ display: "block" }}>
+              One page for each week, Monday to Friday, ready to print or send. Weeks with no school, or with
+              nothing planned yet, are left out. Open it in Word to change anything before you share it.
+            </span>
+          </span>
+        </label>
+        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          <input
+            type="radio"
+            name="export-format"
+            style={{ width: "auto", marginTop: 4 }}
+            checked={format === "file"}
+            onChange={() => setFormat("file")}
+          />
+          <span>
+            <strong>Plan file</strong>
+            <span className="small muted" style={{ display: "block" }}>
+              The plan as a text file (JSON) you can edit outside the app, with an editor or an assistant, and
+              bring back with <em>Import plan file</em>.
+            </span>
+          </span>
+        </label>
       </div>
       {option("week", `This week: ${formatRange(monday, friday)}`)}
       {option("dates", "A stretch of weeks")}

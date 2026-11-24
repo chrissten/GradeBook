@@ -1,0 +1,1157 @@
+{
+  "school": "Duc in Altum Classical Academy",
+  "year": "2026-2027",
+  "firstDay": "2026-08-18",
+  "lastDay": "2027-05-20",
+  "campusWeekdays": [
+    2,
+    4
+  ],
+  "campusWeekdaysMean": "1 = Monday ... 5 = Friday. The other weekdays are homeschool days.",
+  "semesters": [
+    {
+      "name": "Fall Semester",
+      "startDate": "2026-08-18",
+      "endDate": "2026-12-18"
+    },
+    {
+      "name": "Spring Semester",
+      "startDate": "2027-01-11",
+      "endDate": "2027-05-20"
+    }
+  ],
+  "closuresAndEvents": [
+    {
+      "kind": "SPECIAL_EVENT",
+      "name": "Teacher training day",
+      "startDate": "2026-08-13",
+      "endDate": "2026-08-13"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Labor Day",
+      "startDate": "2026-09-07",
+      "endDate": "2026-09-07"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Fall Break",
+      "startDate": "2026-09-28",
+      "endDate": "2026-10-02"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Thanksgiving Break",
+      "startDate": "2026-11-23",
+      "endDate": "2026-11-27"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Feast of the Immaculate Conception",
+      "startDate": "2026-12-08",
+      "endDate": "2026-12-08"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Christmas Break",
+      "startDate": "2026-12-21",
+      "endDate": "2027-01-08"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Presidents' Day Break",
+      "startDate": "2027-02-15",
+      "endDate": "2027-02-19"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Spring Break",
+      "startDate": "2027-03-22",
+      "endDate": "2027-03-31"
+    },
+    {
+      "kind": "SPECIAL_EVENT",
+      "name": "Teacher training day",
+      "startDate": "2027-05-21",
+      "endDate": "2027-05-21"
+    },
+    {
+      "kind": "CLOSED",
+      "name": "Memorial Day",
+      "startDate": "2027-05-31",
+      "endDate": "2027-05-31"
+    }
+  ],
+  "lessonDays": 158,
+  "weeks": [
+    {
+      "week": 1,
+      "monday": "2026-08-17",
+      "friday": "2026-08-21",
+      "days": [
+        {
+          "date": "2026-08-17",
+          "weekday": 1,
+          "type": "NO_SCHOOL"
+        },
+        {
+          "date": "2026-08-18",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-08-19",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-08-20",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-08-21",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "monday": "2026-08-24",
+      "friday": "2026-08-28",
+      "days": [
+        {
+          "date": "2026-08-24",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-08-25",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-08-26",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-08-27",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-08-28",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "monday": "2026-08-31",
+      "friday": "2026-09-04",
+      "days": [
+        {
+          "date": "2026-08-31",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-01",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-02",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-03",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-04",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "monday": "2026-09-07",
+      "friday": "2026-09-11",
+      "days": [
+        {
+          "date": "2026-09-07",
+          "weekday": 1,
+          "type": "CLOSED",
+          "name": "Labor Day"
+        },
+        {
+          "date": "2026-09-08",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-09",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-10",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-11",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "monday": "2026-09-14",
+      "friday": "2026-09-18",
+      "days": [
+        {
+          "date": "2026-09-14",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-15",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-16",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-17",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-18",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "monday": "2026-09-21",
+      "friday": "2026-09-25",
+      "days": [
+        {
+          "date": "2026-09-21",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-22",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-23",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-09-24",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-09-25",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "monday": "2026-10-05",
+      "friday": "2026-10-09",
+      "days": [
+        {
+          "date": "2026-10-05",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-06",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-07",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-08",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-09",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "monday": "2026-10-12",
+      "friday": "2026-10-16",
+      "days": [
+        {
+          "date": "2026-10-12",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-13",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-14",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-15",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-16",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "monday": "2026-10-19",
+      "friday": "2026-10-23",
+      "days": [
+        {
+          "date": "2026-10-19",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-20",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-21",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-22",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-23",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "monday": "2026-10-26",
+      "friday": "2026-10-30",
+      "days": [
+        {
+          "date": "2026-10-26",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-27",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-28",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-10-29",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-10-30",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "monday": "2026-11-02",
+      "friday": "2026-11-06",
+      "days": [
+        {
+          "date": "2026-11-02",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-11-03",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-11-04",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-11-05",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-11-06",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "monday": "2026-11-09",
+      "friday": "2026-11-13",
+      "days": [
+        {
+          "date": "2026-11-09",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-11-10",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-11-11",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-11-12",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-11-13",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 13,
+      "monday": "2026-11-16",
+      "friday": "2026-11-20",
+      "days": [
+        {
+          "date": "2026-11-16",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-11-17",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-11-18",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-11-19",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-11-20",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 14,
+      "monday": "2026-11-30",
+      "friday": "2026-12-04",
+      "days": [
+        {
+          "date": "2026-11-30",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-12-01",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-12-02",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-12-03",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-12-04",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 15,
+      "monday": "2026-12-07",
+      "friday": "2026-12-11",
+      "days": [
+        {
+          "date": "2026-12-07",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-12-08",
+          "weekday": 2,
+          "type": "CLOSED",
+          "name": "Feast of the Immaculate Conception"
+        },
+        {
+          "date": "2026-12-09",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-12-10",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-12-11",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 16,
+      "monday": "2026-12-14",
+      "friday": "2026-12-18",
+      "days": [
+        {
+          "date": "2026-12-14",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-12-15",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-12-16",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2026-12-17",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2026-12-18",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 17,
+      "monday": "2027-01-11",
+      "friday": "2027-01-15",
+      "days": [
+        {
+          "date": "2027-01-11",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-01-12",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-01-13",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-01-14",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-01-15",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 18,
+      "monday": "2027-01-18",
+      "friday": "2027-01-22",
+      "days": [
+        {
+          "date": "2027-01-18",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-01-19",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-01-20",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-01-21",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-01-22",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 19,
+      "monday": "2027-01-25",
+      "friday": "2027-01-29",
+      "days": [
+        {
+          "date": "2027-01-25",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-01-26",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-01-27",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-01-28",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-01-29",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 20,
+      "monday": "2027-02-01",
+      "friday": "2027-02-05",
+      "days": [
+        {
+          "date": "2027-02-01",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-02-02",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-02-03",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-02-04",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-02-05",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 21,
+      "monday": "2027-02-08",
+      "friday": "2027-02-12",
+      "days": [
+        {
+          "date": "2027-02-08",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-02-09",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-02-10",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-02-11",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-02-12",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 22,
+      "monday": "2027-02-22",
+      "friday": "2027-02-26",
+      "days": [
+        {
+          "date": "2027-02-22",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-02-23",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-02-24",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-02-25",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-02-26",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 23,
+      "monday": "2027-03-01",
+      "friday": "2027-03-05",
+      "days": [
+        {
+          "date": "2027-03-01",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-03-02",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-03-03",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-03-04",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-03-05",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 24,
+      "monday": "2027-03-08",
+      "friday": "2027-03-12",
+      "days": [
+        {
+          "date": "2027-03-08",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-03-09",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-03-10",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-03-11",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-03-12",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 25,
+      "monday": "2027-03-15",
+      "friday": "2027-03-19",
+      "days": [
+        {
+          "date": "2027-03-15",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-03-16",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-03-17",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-03-18",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-03-19",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 26,
+      "monday": "2027-03-29",
+      "friday": "2027-04-02",
+      "days": [
+        {
+          "date": "2027-03-29",
+          "weekday": 1,
+          "type": "CLOSED",
+          "name": "Spring Break"
+        },
+        {
+          "date": "2027-03-30",
+          "weekday": 2,
+          "type": "CLOSED",
+          "name": "Spring Break"
+        },
+        {
+          "date": "2027-03-31",
+          "weekday": 3,
+          "type": "CLOSED",
+          "name": "Spring Break"
+        },
+        {
+          "date": "2027-04-01",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-02",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 27,
+      "monday": "2027-04-05",
+      "friday": "2027-04-09",
+      "days": [
+        {
+          "date": "2027-04-05",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-06",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-07",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-08",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-09",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 28,
+      "monday": "2027-04-12",
+      "friday": "2027-04-16",
+      "days": [
+        {
+          "date": "2027-04-12",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-13",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-14",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-15",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-16",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 29,
+      "monday": "2027-04-19",
+      "friday": "2027-04-23",
+      "days": [
+        {
+          "date": "2027-04-19",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-20",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-21",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-22",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-23",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 30,
+      "monday": "2027-04-26",
+      "friday": "2027-04-30",
+      "days": [
+        {
+          "date": "2027-04-26",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-27",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-28",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-04-29",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-04-30",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 31,
+      "monday": "2027-05-03",
+      "friday": "2027-05-07",
+      "days": [
+        {
+          "date": "2027-05-03",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-05-04",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-05-05",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-05-06",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-05-07",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 32,
+      "monday": "2027-05-10",
+      "friday": "2027-05-14",
+      "days": [
+        {
+          "date": "2027-05-10",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-05-11",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-05-12",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-05-13",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-05-14",
+          "weekday": 5,
+          "type": "HOMESCHOOL"
+        }
+      ]
+    },
+    {
+      "week": 33,
+      "monday": "2027-05-17",
+      "friday": "2027-05-21",
+      "days": [
+        {
+          "date": "2027-05-17",
+          "weekday": 1,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-05-18",
+          "weekday": 2,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-05-19",
+          "weekday": 3,
+          "type": "HOMESCHOOL"
+        },
+        {
+          "date": "2027-05-20",
+          "weekday": 4,
+          "type": "CAMPUS"
+        },
+        {
+          "date": "2027-05-21",
+          "weekday": 5,
+          "type": "SPECIAL_EVENT",
+          "name": "Teacher training day"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "CAMPUS": "On campus: the teacher meets the class (Tuesday and Thursday).",
+    "HOMESCHOOL": "At home: independent work (Monday, Wednesday and Friday).",
+    "CLOSED": "Closed: no lessons, never made up.",
+    "SPECIAL_EVENT": "Teacher training day: no classes and no attendance.",
+    "NO_SCHOOL": "Weekend, or outside the school year."
+  }
+}

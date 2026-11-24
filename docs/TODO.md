@@ -537,6 +537,37 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   state. (The Word export is built, see below; a PDF is Word's "Save as PDF".)
 - **Several classes at once:** there is no all-classes view of a day yet.
 
+**The plan file, import, and the planning kit (built 2026-11-24, asked for by Chris Stehno)**
+- Asked: a canonical format other teachers' plans can be fed against, export from the site in that
+  format so it can be edited outside the app and re-uploaded, and a jumping-off point for separate
+  conversations about spring and future years without uploading anything to the running app.
+- **The format** (`docs/plan-format/README.md`, `lesson-plan.schema.json`): the JSON the extractors
+  already wrote, now documented and versioned (`format: dia-lesson-plan`, `version: 1`), strict (a
+  typo'd key is an error), with a `date` or a `week` + `weekday` per day. Old extractor files still
+  load. Rules in `api/src/lib/planFile.ts` (zod; `parsePlanFile`, `checkPlanFile`, `buildPlanFile`);
+  the JSON Schema is generated from them (`npm run plan:schema`, new dev dependency
+  `zod-to-json-schema`).
+- **Export:** `GET /classes/:id/plan/export.json`; the Download dialog has Word or Plan file.
+  **Import:** `POST /classes/:id/plan/import` (preview, or `write: true`; all or nothing in one
+  transaction, then the gradebook sync), and an Import plan file button with a preview. The loading
+  that `load-plan.ts` did is now `lib/planImport.ts`, used by both.
+- **Tools:** `npm run plan:check | plan:load | plan:export | plan:schema | plan:calendar`.
+- **`planning/`:** `CLAUDE.md` (the brief; also says to stay offline), a `.claude/settings.json` that
+  denies `railway`, `ssh`, `curl` and the database loaders for a session started there (a seatbelt,
+  not a guarantee), `conventions.md` (counted from the three plans), `calendar-2026-27.json`,
+  `template.plan.json`, `examples/` (the three fall plans) and `work/` (gitignored).
+- Also: repeated numbers in a problem list are now one warning ("1-35 are listed twice") instead
+  of one per number; Geometry's Ch. 7 showed 35.
+- **Verified:** 11 new tests (`planFile.test.ts`) and a local run of 29 API checks: export equals the
+  example byte for byte, import preview writes nothing, import then export gives the same plan,
+  loading twice changes nothing, a closure and an unknown week are left out with reasons, a
+  gradebook that follows the plan is filled, refusals read in plain words, and on screen the
+  download dialog and the import preview and load.
+- **Not built:** a Word or Excel *import* (the extractors are one-off scripts for these three
+  documents; another teacher's document is turned into a file by an assistant or by hand); a
+  merge mode that keeps lines on days the file also names; copying a plan to next year by week and
+  weekday; a `plan:check` that knows a calendar other than 2026-27; version 2.
+
 **Gradebook from the plan (built 2026-11-24, asked for by Chris Stehno)**
 - Why Algebra II and Physics gradebooks were blank: they had no gradebook at all (and no term, and
   no students enrolled). The plan and the gradebook were separate things.

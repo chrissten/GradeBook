@@ -1,0 +1,921 @@
+{
+  "$schema": "../../docs/plan-format/lesson-plan.schema.json",
+  "format": "dia-lesson-plan",
+  "version": 1,
+  "class": "Algebra II",
+  "teacher": "Chris Stehno",
+  "schoolYear": "2026-2027",
+  "source": "Fall semester plan, read from Math - Algebra 2 Lesson Plan - Mr Stehno.docx and loaded into the gradebook on 2026-11-24",
+  "days": [
+    {
+      "date": "2026-10-05",
+      "week": 7,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 2. Lesson 2.6 Exercises",
+          "scope": "1, 3, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 47, 49, 51, 53, 57, 61, 65, 69, 73",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 2 Summary",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-06",
+      "week": 7,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Memory Work",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 2 Summary",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Lesson 2.5",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 2. Lesson 2.6 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-07",
+      "week": 7,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 2: Review Exercises. pp. 222 - 224",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 3 Lessons 3.1 & Lesson 3.2",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-08",
+      "week": 7,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 3. Lesson 3.1 & 3.2",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 2: Review Exercises. pp. 222 - 224",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-09",
+      "week": 7,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 3. Lesson 3.2 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-12",
+      "week": 8,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 2 Mixed Review Exercises. pg. 224",
+          "scope": "1 - 10",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-13",
+      "week": 8,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 2 Test",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 3. Lesson 3.2 Exercises",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 2 Mixed Review Exercises. pg. 224",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-14",
+      "week": 8,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapters R-2 Cumulative Review Exercises. pp. 227 - 228",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 3 Lesson 3.3",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-15",
+      "week": 8,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 3. Lesson 3.3",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapters R-2 Cumulative Review Exercises. pp. 227 - 228",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-16",
+      "week": 8,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 3. Lesson 3.3 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-19",
+      "week": 9,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 3 Review Exercises. pp. 273 - 275",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 3 Summary",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-20",
+      "week": 9,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Memory Work",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 3 Summary",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 3. Lesson 3.3 Exercises",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 3 Review Exercises. pp. 273 - 275",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-21",
+      "week": 9,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 3 Mixed Review Exercises. pg. 275",
+          "scope": "1 - 14",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 4 Lessons 4.1 & Lesson 4.2",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-22",
+      "week": 9,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4. Lesson 4.1 & 4.2",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 3 Mixed Review Exercises. pg. 275",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-23",
+      "week": 9,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4. Lesson 4.1 Exercises",
+          "scope": "1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-26",
+      "week": 10,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4. Lesson 4.2 Exercises",
+          "scope": "1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-27",
+      "week": 10,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 3 Test",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 4. Lesson 4.1 Exercises",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapter 4. Lesson 4.2 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-28",
+      "week": 10,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapters R-3 Cumulative Review Exercises. pp. 277 - 278",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 4 Lessons 4.3 & Lesson 4.4",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-29",
+      "week": 10,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4. Lesson 4.3 & 4.4",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapters R-3 Cumulative Review Exercises. pp. 277 - 278",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-10-30",
+      "week": 10,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4. Lesson 4.3 Exercises",
+          "scope": "1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 55, 59, 63, 67, 71, 75",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-02",
+      "week": 11,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4. Lesson 4.4 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 4 Lessons 4.5 & 4.6",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-03",
+      "week": 11,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Memory Work",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4 Lessons 4.5 & 4.6",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 4. Lesson 4.4 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-04",
+      "week": 11,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4. Lesson 4.6 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 55, 61, 65, 69, 73, 77",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 4 Summary",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-05",
+      "week": 11,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Memory Work",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 4 Summary",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 4. Lesson 4.6 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-06",
+      "week": 11,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4: Review Exercises. pp. 334 - 336",
+          "scope": "3, 7, 11, 15, 19, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 45, 47, 49, 51, 53, 55, 57, 59, 61, 63, 67, 69",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-09",
+      "week": 12,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 4 Mixed Review Exercises. pg. 337",
+          "scope": "1 - 15",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "week": 12,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 4 Test",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-11",
+      "week": 12,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapters R-4 Cumulative Review Exercises. pp. 338 - 340",
+          "scope": "1, 3, 5, 7, 9, 11, 15, 19, 21, 23, 27, 29, 31, 35, 39, 43, 47, 51, 5, 59, 63, 67, 71, 75, 77",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 5 Lessons 5.1 & 5.2",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-12",
+      "week": 12,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 5. Lesson 5.1 & 5.2",
+          "notes": []
+        },
+        {
+          "kind": "CHECK",
+          "work": "Chapters R-4 Cumulative Review Exercises. pp. 338 - 340",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "week": 12,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 5. Lesson 5.1 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67, 71, 75, 77",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-16",
+      "week": 13,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 5. Lesson 5.2 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67, 71, 75",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 5 Lessons 5.3 & 5.4",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "week": 13,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 5 Lessons 5.3 & 5.4",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 5. Lesson 5.1 Exercises",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 5. Lesson 5.2 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "week": 13,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 5. Lesson 5.4 Exercises",
+          "scope": "1, 2, 3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67, 71",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 5 Lessons 5.5 & Chapter 5 Summary",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-19",
+      "week": 13,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 5 Lessons 5.5 Chapter 5 Summary",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 5. Lesson 5.4 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "week": 13,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 5. Lesson 5.5 Exercises",
+          "scope": "3, 5, 7, 9, 11, 15, 19, 23, 27, 31, 35, 39, 41, 45, 49, 51, 55, 57, 59, 63, 65, 67, 71, 73, 77",
+          "notes": []
+        },
+        {
+          "kind": "WORK",
+          "work": "Chapter 5 Mixed Review Exercises. pg. 381",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "week": 14,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapters R-5 Cumulative Review Exercises. pp. 382 - 384",
+          "scope": "1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "week": 14,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Chapter 5 Test",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 5. Lesson 5.5 Exercises",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 5 Mixed Review Exercises. pg. 381",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapters R-5 Cumulative Review Exercises. pp. 382 - 384",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "week": 14,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 6 Lessons 6.1 & 6.2",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "week": 14,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Memory Work",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 6. Lesson 6.1 & 6.2",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "week": 14,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 6. Lesson 6.2 Exercises",
+          "scope": "1, 3, 5, 7, 9, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67, 71, 75, 79, 83, 87, 91, 95",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "week": 15,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Fall Semester Final Preparation A",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "week": 15,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Fall Semester Final Preparation B",
+          "notes": []
+        },
+        {
+          "kind": "READ",
+          "text": "Preview Chapter 6 Lessons 6..3 & 6.4",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "week": 15,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "ACTIVITY",
+          "text": "Memory Work",
+          "notes": []
+        },
+        {
+          "kind": "TOPIC",
+          "text": "Chapter 6. Lesson 6.3 & 6.4",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Fall Semester Final Preparation A",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Fall Semester Final Preparation B",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "week": 15,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 6. Lesson 6.3 Exercises",
+          "scope": "1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 21, 33, 35, 37, 39, 41, 43, 45, 47",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "week": 16,
+      "weekday": 1,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Chapter 6. Lesson 6.4 Exercises",
+          "scope": "1, 2, 3, 4, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 55, 57, 59, 61, 63, 65, 67, 69",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "week": 16,
+      "weekday": 2,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Fall Semester Finals",
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 6. Lesson 6.3 Exercises",
+          "scope": null,
+          "notes": []
+        },
+        {
+          "kind": "DUE",
+          "work": "Chapter 6. Lesson 6.4 Exercises",
+          "scope": null,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "week": 16,
+      "weekday": 3,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Summary Exercises. pp. 419 - 420",
+          "scope": "1, 5, 9, 13, 17, 21, 25, 29",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "week": 16,
+      "weekday": 4,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "TEST",
+          "text": "Fall Semester Finals",
+          "notes": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "week": 16,
+      "weekday": 5,
+      "noClass": null,
+      "items": [
+        {
+          "kind": "WORK",
+          "work": "Summary Exercises. pp. 419 - 420",
+          "scope": "3, 7, 11, 15, 19, 13, 27",
+          "notes": []
+        }
+      ]
+    }
+  ]
+}

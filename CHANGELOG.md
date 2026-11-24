@@ -200,6 +200,8 @@ this file follow `docs/TODO.md`; the commit dates in git run a day earlier for s
   - [x] A Word export of a class's plan, one page per week.
   - [x] A gradebook that fills itself from the plan: homework and tests become assignments on
     the plan's days (asked for by Chris Stehno, a teacher, in conversation on 2026-11-24).
+  - [x] A plan file (documented, with a schema), downloadable and importable, and a planning kit
+    for working out plans away from the app (Chris Stehno, 2026-11-24).
 - **Not built:** the daily task list itself (each student's lines for a day, merged across
   classes) and a family or student screen to read it. No plan exists yet for the spring
   semester or for weeks 1-6 of Physics and Algebra 2.
@@ -239,6 +241,7 @@ or removed.
 | Commit shown on sign-in page and footer | Know which version is live | 2026-11-24 | No |
 | Gradebook filled from the lesson plan (homework and tests, out of 100, per-class category weights) | Asked for by Chris Stehno (teacher) in conversation, not in the wishlist; part of REQ-008's direction | 2026-11-24 | No |
 | Edit a piece of work from the plan's work list, moving its lines to other days | Asked for by Chris Stehno in conversation | 2026-11-24 | No |
+| Lesson plan file: download, import with a preview, offline checker, and a `planning/` kit for working out plans away from the app | Asked for by Chris Stehno in conversation: to feed other teachers' plans against a template and to plan spring without touching the live app | 2026-11-24 | No |
 | Assignment editor (edit name, points, weight, dates, status; reachable from the gradebook list, grid and lesson plan) | Asked for by Chris Stehno in conversation: there was no way to edit an assignment, and screens should link to each other | 2026-11-24 | No |
 | Assignment dates shown a day early in US timezones, fixed | A bug found while checking the plan-fed gradebook | 2026-11-24 | No |
 

@@ -360,10 +360,27 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   `lib/planDocx.ts` builds the file (with the `docx` library) from the same data the screen reads,
   and `planDocx.test.ts` tests it, reading the file back out of its zip. Word's own "Save as PDF"
   makes a PDF.
+- **The plan file.** A class's plan is also a plain JSON file, the **lesson plan file**
+  (`docs/plan-format/README.md`, with a JSON Schema beside it): days, each with lines, work named
+  by title. The plan page's **Download… → Plan file** writes it
+  (`GET /classes/:id/plan/export.json?from=&to=`), and **Import plan file** loads one: choose the
+  file, read the preview (days it fills, days it cannot and why, problem lists worth a second
+  look, counts that disagree with a source document, work never assigned or never checked), then
+  Load (`POST /classes/:id/plan/import`, `write: false` previews). Loading replaces the days the
+  file names, all or nothing, leaves other days alone, and brings a gradebook that follows the plan
+  up to date. So a plan can go app → file → edited outside the app, or talked over with an
+  assistant → file → app. `api/src/lib/planFile.ts` holds the rules (and `planFile.test.ts` keeps
+  the three example plans loadable); `npm run plan:check -- file.plan.json` checks a file
+  offline against the printed calendar, with no database.
+- **Planning away from the app.** `planning/` is a kit for working out plans without touching the
+  running app: a brief for an assistant (`CLAUDE.md`, loaded when a session starts in that
+  folder), how the three fall plans read (`conventions.md`), the calendar week by week, a blank
+  template, the three fall plans as examples, and `work/` (ignored by git) for drafts and for
+  other teachers' plans. See `planning/README.md`.
 - **Loading the plans already written in Word and Excel.** `api/scripts/plans/extract_plan.py`
   reads one of the three plans the school has (Physics and Algebra 2 in Word, Geometry in Excel;
-  `pip install python-docx openpyxl`) into JSON, and `api/scripts/load-plan.ts` loads that into a
-  class. It is a one-off bridge for these three documents, not a feature. It is a dry
+  `pip install python-docx openpyxl`) into a plan file, and `api/scripts/load-plan.ts` (or
+  `npm run plan:load`) loads that into a class. It is a dry
   run unless you pass `--write`, tells you which database it is using, and refuses to write to
   one that is not on this machine without `--allow-remote`. The dry run reports counts that
   disagree with the document and problem lists worth a second look.

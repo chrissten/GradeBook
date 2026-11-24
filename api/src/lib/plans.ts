@@ -65,13 +65,18 @@ export function problemListWarnings(text: string | null | undefined): string[] {
   if (!typed) return [];
   const { numbers } = typed;
   const warnings: string[] = [];
+  const repeated: number[] = [];
   const seen = new Set<number>();
   for (let i = 0; i < numbers.length; i++) {
     const n = numbers[i]!;
-    if (seen.has(n)) warnings.push(`${n} is listed twice`);
+    if (seen.has(n)) repeated.push(n);
     else if (i > 0 && n < numbers[i - 1]!) warnings.push(`${n} comes after ${numbers[i - 1]}`);
     seen.add(n);
   }
+  // Two sets numbered from 1 repeat a whole run; that is one thing to look at, not thirty-five.
+  const again = [...new Set(repeated)];
+  if (again.length === 1) warnings.push(`${again[0]} is listed twice`);
+  else if (again.length > 1) warnings.push(`${formatProblems(again)} are listed twice`);
   return [...warnings, ...typed.left];
 }
 

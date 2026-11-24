@@ -1,0 +1,157 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Lets an editor find the schema (docs/plan-format/lesson-plan.schema.json)."
+    },
+    "format": {
+      "type": "string",
+      "const": "dia-lesson-plan"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "class": {
+      "type": "string",
+      "description": "The class this plan is for (informational; the app loads it into the class you choose)."
+    },
+    "teacher": {
+      "type": "string"
+    },
+    "schoolYear": {
+      "type": "string",
+      "description": "For example 2026-2027."
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the plan came from."
+    },
+    "layout": {
+      "type": "string",
+      "description": "Which extractor read it (physics, algebra, geometry), if one did."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free text for whoever edits the file."
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The calendar date. Use this, or `week` and `weekday`."
+          },
+          "week": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The school's instructional week number (the printed calendar's Week column)."
+          },
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "1 = Monday ... 5 = Friday."
+          },
+          "noClass": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the class does not meet on this lesson day, if it does not."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "TOPIC",
+                    "ACTIVITY",
+                    "TEST",
+                    "READ",
+                    "REVIEW",
+                    "WRITE",
+                    "PREPARE",
+                    "WORK",
+                    "CHECK",
+                    "DUE",
+                    "NOTE"
+                  ],
+                  "description": "TOPIC, ACTIVITY, TEST, READ, REVIEW, WRITE, PREPARE, NOTE carry `text`. WORK (assigned), CHECK (checked in class) and DUE (handed in) name a piece of `work` instead."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "What the line says. For every kind except WORK, CHECK and DUE."
+                },
+                "work": {
+                  "type": "string",
+                  "description": "The piece of work's title, the same wording each time it comes up. For WORK, CHECK and DUE."
+                },
+                "scope": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "WORK: the problems or part assigned (`1, 3, 5, 9-21`, `3-37 odds, 39`, `#1-5`, `first half`). CHECK and DUE: leave out to mean everything assigned, or say which part."
+                },
+                "notes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Sub-lines under the line, such as how to check the work."
+                },
+                "_expected": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "_matched": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The day's lines, in the order they should read."
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "date"
+            ]
+          },
+          {
+            "required": [
+              "week",
+              "weekday"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "days"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/chrissten/GradeBook/docs/plan-format/lesson-plan.schema.json",
+  "title": "dia-lesson-plan (version 1)",
+  "description": "One class's lesson plan: the days it meets and what happens on each. Written by the app's export and by the Word and Excel extractors, read by the app's import. See docs/plan-format/README.md."
+}

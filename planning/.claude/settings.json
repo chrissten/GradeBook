@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(railway:*)",
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(npm run plan:load:*)",
+      "Bash(npm run plan:export:*)",
+      "Bash(npx tsx scripts/load-plan.ts:*)",
+      "Bash(npx tsx scripts/plan-export.ts:*)",
+      "Bash(npx prisma:*)",
+      "WebFetch(domain:gradebook.diaclassical.org)"
+    ]
+  }
+}
