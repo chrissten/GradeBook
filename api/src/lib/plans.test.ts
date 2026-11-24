@@ -49,7 +49,44 @@ test("text that is not a list of numbers is not counted", () => {
   assert.equal(parseProblems("10 - 1"), null); // a range that runs backwards is a typo, not a list
 });
 
+test("a range can be odds or evens, mixed with single problems", () => {
+  // "3-37 odds, 39, 41, 45": 3, 5 ... 37 is eighteen problems, then three more.
+  const list = parseProblems("3-37 odds, 39, 41, 45");
+  assert.equal(list?.length, 21);
+  assert.deepEqual(list?.slice(0, 4), [3, 5, 7, 9]);
+  assert.deepEqual(list?.slice(-5), [35, 37, 39, 41, 45]);
+
+  // However a teacher writes it.
+  const odds = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+  for (const text of ["1-20 odds", "odd 1-20", "1-20 odd", "1-20 (odd)", "1-20 every odd", "1-20 odd numbers", "1–20 EO", "1-20, odds", "ODD 1-20"]) {
+    assert.deepEqual(parseProblems(text), odds, text);
+  }
+  assert.deepEqual(parseProblems("2-10 evens"), [2, 4, 6, 8, 10]);
+  assert.deepEqual(parseProblems("pg. 55, #1-9 odd"), [1, 3, 5, 7, 9]);
+  // Each range keeps its own word.
+  assert.deepEqual(parseProblems("1-7 odd, 2-8 even, 11"), [1, 2, 3, 4, 5, 6, 7, 8, 11]);
+  assert.deepEqual(parseProblems("1-5, 7-13 odds"), [1, 2, 3, 4, 5, 7, 9, 11, 13]);
+});
+
+test("odd and even words that do not make a list leave the text uncounted", () => {
+  for (const text of ["odds", "odd and even", "1-10 odd even", "4-4 odd", "oddly 1-5", "1-10 odd, odds"]) {
+    assert.equal(parseProblems(text), null, text);
+  }
+});
+
+test("an odd range that starts or ends on an even number says so", () => {
+  assert.deepEqual(problemListWarnings("2-38 odds, 39"), ["2 is not odd, so it is left out", "38 is not odd, so it is left out"]);
+  assert.deepEqual(problemListWarnings("1-53 odd"), []);
+  assert.deepEqual(problemListWarnings("3-37 odds, 39, 41, 45"), []);
+  assert.deepEqual(parseProblems("2-38 odds")?.[0], 3);
+});
+
 test("problems are written back compactly", () => {
+  // Every-other runs read as odds or evens, from five numbers up.
+  assert.equal(formatProblems(parseProblems("3-37 odds, 39, 41, 45")!), "3–41 odd, 45");
+  assert.equal(formatProblems([2, 4, 6, 8, 10, 15]), "2–10 even, 15");
+  assert.equal(formatProblems([1, 2, 4, 6, 8, 10, 12]), "1, 2, 4–12 even");
+  assert.equal(formatProblems([1, 3, 5, 7, 8, 9]), "1, 3, 5, 7–9");
   assert.equal(formatProblems([1, 2, 3, 4, 5, 9, 13]), "1–5, 9, 13");
   assert.equal(formatProblems([1, 3, 5, 7]), "1, 3, 5, 7");
   assert.equal(formatProblems([5, 1, 2, 3, 3]), "1–3, 5");
@@ -72,6 +109,9 @@ test("a check or a due date takes its size from what was assigned", () => {
   assert.deepEqual(itemSize({ kind: "CHECK", scope: "1-5" }, assigned), { shown: "1-5", count: 5 });
   // A WORK line is its own scope.
   assert.deepEqual(itemSize({ kind: "WORK", scope: "#1-5" }, assigned), { shown: "#1-5", count: 5 });
+  // Odd ranges add up too, and read back as such.
+  assert.deepEqual(itemSize({ kind: "CHECK", scope: null }, ["3-21 odds", "23-31 odds"]), { shown: "3–31 odd", count: 15 });
+  assert.deepEqual(itemSize({ kind: "WORK", scope: "3-37 odds, 39" }, []), { shown: "3-37 odds, 39", count: 19 });
   // Work with no numbers has no count: Weekly Review Guide (first half / second half).
   assert.deepEqual(itemSize({ kind: "DUE", scope: null }, ["first half", "second half"]), { shown: null, count: null });
   assert.deepEqual(itemSize({ kind: "WORK", scope: "first half" }, []), { shown: "first half", count: null });

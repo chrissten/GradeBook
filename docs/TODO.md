@@ -463,7 +463,9 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   and is the **first plan that has weeks 1-6**. The `geometry` layout in `extract_plan.py` loads
   it: 77 days, 188 lines, 61 pieces of work. Same rhythm as Algebra: Mon/Wed/Fri independent
   work, Tue/Thu instruction, a test, and an "independent work check".
-- **What the editor cannot yet say:** "every odd" (EO) in a problem list; Set III, whose numbers
+- **What the editor cannot yet say:** ~~"every odd" (EO) in a problem list~~ (done 2026-11-24:
+  `3-37 odds, 39, 41` now counts; the Geometry loader still writes EO ranges out as explicit
+  lists, which could now be kept as typed); Set III, whose numbers
   restart at 1 (loaded as its own work per lesson); two separately numbered sets in one work
   (Ch. 7 Summary and Review: `1-35` and `1-61`, which the plan counts as 61, not 96).
 - **The document's check counts are one short for a range that does not start at 1.** Of 42
@@ -478,6 +480,31 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   III, which were never assigned (probably in-class work); Thu 29 Oct says "h. 5 L2" (loaded as
   Ch. 5). Set III has no problem numbers on 7 lines, so its sizes show as blank.
 - Not yet done for Geometry: the spring semester, and a check of the loaded plan by the teacher.
+
+**Word export (built 2026-11-24)**
+- A **Download Word** button on the plan page and `GET /classes/:id/plan/export.docx` (README,
+  "Lesson plans"). One landscape Letter page per week, a Monday-to-Friday table in the shape the
+  Algebra and Geometry files already use (Physics lists its days one under another; this is the
+  one layout for every class). Colours match the calendar. 11 point type.
+- **Decisions made** (change them here if the school disagrees): one layout for every class; a
+  week with nothing planned is left out rather than printed blank; a range is widened to whole
+  weeks; the document says when it was made; typo warnings are for the teacher and stay off the
+  page; teachers are named "First Last" (the app holds no "Mr"/"Mrs"); anyone who can read the
+  plan can download it, so a family with a child in the class could too, though no family screen
+  offers the button yet.
+- **Verified** on a throwaway Postgres with the loaded Geometry plan: all 17 API checks (a week,
+  a mid-week range widened, the fall semester, the whole year with the unplanned spring left out,
+  Thanksgiving week and an unplanned week refused, bad dates, an unknown class, signed out, and a
+  teacher, parent and student outside the class); 11 unit tests on the builder; the files read
+  back with python-docx; and opened in Word itself and exported to PDF to look at the layout:
+  16 weeks came to 16 pages, one each, with the busiest week about half a page. The button and
+  the refusal message were checked in the app. Not checked: how it prints on paper, or in Pages
+  or Google Docs.
+- **What it shows that needs fixing in the data, not the export:** Geometry's Ch. 7 Summary and
+  Review (two sets numbered `1-35` and `1-61`) prints as "61 exercises" on both its days.
+- **Not built:** a family or student screen that offers the download; a list layout (a day under
+  a day, easier to read on a phone); choosing what to leave out; the problem-list work table as
+  an appendix.
 
 **Still open**
 - **The daily task list (layer 3):** each student's lines for a date, merged across their classes,
@@ -496,8 +523,7 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   Today they are separate, so a moved date has to be changed in both places.
 - **Editor conveniences:** copy a day or week, drag to reorder, a template for the weekly rhythm (the
   Algebra plan is almost mechanical), a live count while typing a problem list, a draft/published
-  state, and a Word or PDF export so families get a clean document (the Physics file is 4.7 MB
-  mostly because of embedded fonts).
+  state. (The Word export is built, see below; a PDF is Word's "Save as PDF".)
 - **Several classes at once:** there is no all-classes view of a day yet.
 
 ### Questions to take back to the head of school and the teachers (lesson plans)

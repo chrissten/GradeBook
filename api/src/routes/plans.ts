@@ -4,10 +4,11 @@ import { prisma } from "../lib/prisma.js";
 import { errorSchema, idParam } from "../lib/http.js";
 import { requireSection, requireStaff } from "../lib/access.js";
 import { badRequest, notFound } from "../lib/errors.js";
-import { addDays } from "../lib/calendar.js";
-import { parseDay } from "../lib/attendance.js";
+import { addDays, weekStart } from "../lib/calendar.js";
+import { parseDay, todayIn } from "../lib/attendance.js";
 import { PLAN_ITEM_KINDS, cleanTitle } from "../lib/plans.js";
 import { listWork, loadPlan, savePlanDay } from "../lib/planDb.js";
+import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
 const kind = z.enum(PLAN_ITEM_KINDS);
@@ -47,6 +48,13 @@ const workSchema = z.object({
 /// A range the plan screen will ask for at once: a few weeks, or a whole year for a loader.
 const MAX_RANGE_DAYS = 420;
 
+function checkRange(from: string, to: string) {
+  parseDay(from);
+  parseDay(to);
+  if (to < from) throw badRequest("`to` has to be on or after `from`");
+  if (addDays(from, MAX_RANGE_DAYS) < to) throw badRequest(`Ask for at most ${MAX_RANGE_DAYS} days at a time`);
+}
+
 /// What a teacher starts with in their snippet list; after that it is theirs to change.
 export const DEFAULT_SNIPPETS = [
   "Check your answers and make corrections. Contact your teacher if you still need help.",
@@ -77,12 +85,60 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) => {
       const { from, to } = request.query;
-      parseDay(from);
-      parseDay(to);
-      if (to < from) throw badRequest("`to` has to be on or after `from`");
-      if (addDays(from, MAX_RANGE_DAYS) < to) throw badRequest(`Ask for at most ${MAX_RANGE_DAYS} days at a time`);
+      checkRange(from, to);
       await requireSection(request.caller, request.params.id);
       return { days: await loadPlan(request.caller.schoolId, request.params.id, from, to) };
+    },
+  );
+
+  app.get(
+    "/classes/:id/plan/export.docx",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "A class's plan as a Word document, for students and families",
+        description:
+          "One page per week, Monday to Friday, laid against the school calendar, with counts worked out as on the plan screen. The range is widened to whole weeks. A week with no lesson day, or nothing planned in it yet, is left out; if nothing is left, the answer is a 400. Readable by anyone who can read the class's plan.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        querystring: z.object({ from: day, to: day }),
+        produces: [DOCX_MIME],
+      },
+    },
+    async (request, reply) => {
+      const { from, to } = request.query;
+      checkRange(from, to);
+      const section = await requireSection(request.caller, request.params.id);
+
+      // Whole weeks, Sunday to Saturday, so a week is never handed out with days missing.
+      const first = weekStart(from);
+      const last = addDays(weekStart(to), 6);
+      const [school, days, teachers] = await Promise.all([
+        prisma.school.findUniqueOrThrow({ where: { id: request.caller.schoolId }, select: { name: true, timezone: true } }),
+        loadPlan(request.caller.schoolId, section.id, first, last),
+        prisma.sectionTeacher.findMany({
+          where: { sectionId: section.id },
+          include: { teacher: { select: { firstName: true, lastName: true } } },
+          orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+        }),
+      ]);
+
+      if (planWeeks(days).length === 0) throw badRequest(`Nothing is planned between ${from} and ${to} yet`);
+      const doc = await planToDocx({
+        schoolName: school.name,
+        className: section.name,
+        teachers: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`),
+        asOf: todayIn(school.timezone),
+        days,
+      });
+
+      return reply
+        .header("content-type", DOCX_MIME)
+        .header(
+          "content-disposition",
+          `attachment; filename="${planFileName(section.name, addDays(first, 1), addDays(last, -1))}"`,
+        )
+        .send(doc.buffer);
     },
   );
 

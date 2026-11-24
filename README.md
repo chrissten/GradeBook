@@ -305,7 +305,10 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   checks. Work assigned in parts (`#1-4` Friday, `#5-8` Monday) adds up across them; a check
   that covers only some of it says which (`6-10`). Problem lists are read as the plans write
   them (`1,  3,  5`, `1 - 10`, `#1-5`, `pp. 105 - 106, #1-2`); page references are ignored; text
-  that is not numbers ("first half") is shown, not counted.
+  that is not numbers ("first half") is shown, not counted. A range can say **odds** or
+  **evens**, before or after it, and mix with single problems: `3-37 odds, 39, 41, 45` is
+  twenty-one problems (also `odd 3-37`, `3-37 every odd`, `3-37 EO`). A range whose end is the
+  wrong parity (`2-38 odds`) still counts the odd ones and says so under the line.
 - **Typos are flagged, not hidden.** A number written twice, or one that steps backwards
   (`29, 21, 33` for 31), is shown under the line as "Check the problem list". The list still counts.
 - **Who sees and changes it.** Anyone who can see a class can read its plan through the API (its
@@ -317,6 +320,19 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   `PUT /classes/:id/plan/days/:date` (the whole day at once),
   `GET /classes/:id/plan/work`, `PATCH /classes/:id/plan/work/:workId` (rename it everywhere),
   `GET` and `PUT /plan/snippets`.
+- **Download as Word.** The plan page's **Download Word** button gives a `.docx` to hand to
+  students and families: the week on screen, a stretch of weeks, or the whole school year. One
+  landscape page per week, Monday to Friday, each day headed with its date and whether it is on
+  campus, at home or closed (closures show their name, in red). Lines read exactly as on screen
+  ("Complete: Ch. 3 L3 — 1, 3, 5 … (27 exercises)", "Independent work check: Ch. 3 L2 (36
+  exercises)"), with their notes; the editor's typo warnings are left out. A week with no lesson
+  day, or nothing planned yet, is left out, and asking for a range with nothing in it is a 400
+  with a plain message. A range is widened to whole weeks. The file names the school, the class,
+  its teachers and the day it was made ("Lesson plan as of Nov 24, 2026"), because a plan changes.
+  `GET /classes/:id/plan/export.docx?from=&to=` is open to anyone who can read the class's plan;
+  `lib/planDocx.ts` builds the file (with the `docx` library) from the same data the screen reads,
+  and `planDocx.test.ts` tests it, reading the file back out of its zip. Word's own "Save as PDF"
+  makes a PDF.
 - **Loading the plans already written in Word and Excel.** `api/scripts/plans/extract_plan.py`
   reads one of the three plans the school has (Physics and Algebra 2 in Word, Geometry in Excel;
   `pip install python-docx openpyxl`) into JSON, and `api/scripts/load-plan.ts` loads that into a

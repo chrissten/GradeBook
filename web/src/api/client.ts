@@ -105,7 +105,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 /// Downloads a file the API generates — the prefilled import spreadsheet.
 export async function download(path: string, fallbackName: string) {
   const response = await call(path, {});
-  if (!response.ok) throw new ApiError(response.status, "Error", "Could not download that file");
+  if (!response.ok) {
+    // The server says why when it can ("Nothing is planned between ... yet").
+    const detail = await response.json().catch(() => null);
+    throw new ApiError(response.status, detail?.error ?? "Error", detail?.message ?? "Could not download that file");
+  }
 
   const blob = await response.blob();
   const disposition = response.headers.get("content-disposition") ?? "";

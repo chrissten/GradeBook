@@ -24,6 +24,22 @@ export const PLAN_ITEM_KINDS = [
 ] as const;
 export type PlanItemKind = (typeof PLAN_ITEM_KINDS)[number];
 
+/// What each kind of line is called when a plan is read, in the words the school's plans
+/// use. (The editor has its own copy in web/src/api/plans.ts; the Word export uses this one.)
+export const PLAN_KIND_LABELS: Record<PlanItemKind, string> = {
+  TOPIC: "Class",
+  ACTIVITY: "Activity",
+  TEST: "Test",
+  CHECK: "Independent work check",
+  DUE: "Due",
+  READ: "Read",
+  REVIEW: "Review / study",
+  WRITE: "Write",
+  PREPARE: "Prepare",
+  WORK: "Complete",
+  NOTE: "Note",
+};
+
 /// The kinds that name a piece of work rather than carrying text of their own.
 export const WORK_KINDS: readonly PlanItemKind[] = ["WORK", "CHECK", "DUE"];
 export const isWorkKind = (kind: PlanItemKind) => WORK_KINDS.includes(kind);
@@ -31,12 +47,14 @@ export const isWorkKind = (kind: PlanItemKind) => WORK_KINDS.includes(kind);
 /* --- Problem lists --------------------------------------------------------------- */
 
 /// A list of problem numbers as the plans write them: "1, 3, 5, 9, 13", "1 - 10", "#1-5",
-/// "pp. 105 - 106, #1-2". Page references are not problems and are dropped. Returns the
-/// numbers sorted and without repeats, or null when the text is not a list of numbers at
-/// all ("first half", "all of it") — those are shown as typed and not counted.
+/// "pp. 105 - 106, #1-2". A range may take "odd" or "even" (also "odds", "evens", "every
+/// odd", "EO"), before or after it: "3-37 odds, 39, 41, 45" is 3, 5, 7 ... 37, 39, 41, 45.
+/// Page references are not problems and are dropped. Returns the numbers sorted and without
+/// repeats, or null when the text is not a list of numbers at all ("first half", "all of
+/// it") — those are shown as typed and not counted.
 export function parseProblems(text: string | null | undefined): number[] | null {
   const typed = typedProblems(text);
-  return typed ? [...new Set(typed)].sort((a, b) => a - b) : null;
+  return typed ? [...new Set(typed.numbers)].sort((a, b) => a - b) : null;
 }
 
 /// Mistakes a problem list may be hiding: a number written twice, or one that steps
@@ -45,19 +63,45 @@ export function parseProblems(text: string | null | undefined): number[] | null 
 export function problemListWarnings(text: string | null | undefined): string[] {
   const typed = typedProblems(text);
   if (!typed) return [];
+  const { numbers } = typed;
   const warnings: string[] = [];
   const seen = new Set<number>();
-  for (let i = 0; i < typed.length; i++) {
-    const n = typed[i]!;
+  for (let i = 0; i < numbers.length; i++) {
+    const n = numbers[i]!;
     if (seen.has(n)) warnings.push(`${n} is listed twice`);
-    else if (i > 0 && n < typed[i - 1]!) warnings.push(`${n} comes after ${typed[i - 1]}`);
+    else if (i > 0 && n < numbers[i - 1]!) warnings.push(`${n} comes after ${numbers[i - 1]}`);
     seen.add(n);
   }
-  return warnings;
+  return [...warnings, ...typed.left];
 }
 
-/// The numbers as typed, in order and with repeats, or null if the text is not a list.
-function typedProblems(text: string | null | undefined): number[] | null {
+interface TypedProblems {
+  /// The numbers as typed, in order and with repeats.
+  numbers: number[];
+  /// Numbers an "odd" or "even" took out that the typing named outright ("2-38 odds" has no 2).
+  left: string[];
+}
+
+type Parity = "odd" | "even";
+
+/// "odd", "odds", "every odd", "all even", "odd-numbered", "evens only", and the plans' own "EO".
+const PARITY_WORD =
+  /\b(?:(?:every|all|the)\s+)?(?:(odd|even)s?|(eo))\b(?:[\s-]*numbered)?(?:\s+(?:only|numbers?|ones?))?/gi;
+
+/// A piece of a list with its "odd" or "even" taken out. `mixed` if it says both.
+function takeParity(piece: string): { body: string; parity: Parity | null; mixed: boolean } {
+  const found = new Set<Parity>();
+  const body = piece
+    .replace(PARITY_WORD, (_all, word: string | undefined) => {
+      found.add(word ? (word.toLowerCase() as Parity) : "odd");
+      return " ";
+    })
+    .trim();
+  return { body, parity: found.size === 1 ? [...found][0]! : null, mixed: found.size > 1 };
+}
+
+/// What a list says, or null if the text is not a list of numbers.
+function typedProblems(text: string | null | undefined): TypedProblems | null {
   if (!text) return null;
   let rest = text
     .replace(/[ –—]/g, (c) => (c === " " ? " " : "-"))
@@ -67,39 +111,79 @@ function typedProblems(text: string | null | undefined): number[] | null {
     .replace(/\b(?:exercises?|problems?|questions?|nos?\.?)\b/gi, " ")
     .trim()
     .replace(/[.,]+$/, "");
-  if (!/\d/.test(rest) || !/^[\d\s,\-]+$/.test(rest)) return null;
+
+  // Split into pieces first, so "odds" goes with the range it sits beside.
+  const pieces: { body: string; parity: Parity | null }[] = [];
+  for (const raw of rest.split(",")) {
+    const taken = takeParity(raw);
+    if (taken.mixed) return null;
+    if (!taken.body) {
+      if (!taken.parity) continue;
+      // "3-37, odds": a word on its own belongs to the piece before it
+      const before = pieces[pieces.length - 1];
+      if (!before || before.parity) return null;
+      before.parity = taken.parity;
+      continue;
+    }
+    pieces.push({ body: taken.body, parity: taken.parity });
+  }
 
   const numbers: number[] = [];
-  for (const part of rest.split(",")) {
-    const piece = part.trim();
-    if (!piece) continue;
-    const range = /^(\d+)\s*-\s*(\d+)$/.exec(piece);
+  const left: string[] = [];
+  for (const { body, parity } of pieces) {
+    let candidates: number[];
+    let isRange = false;
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(body);
     if (range) {
       const from = Number(range[1]);
       const to = Number(range[2]);
       if (to < from || to - from > 500) return null;
-      for (let n = from; n <= to; n++) numbers.push(n);
-    } else if (/^\d+$/.test(piece)) {
-      numbers.push(Number(piece));
-    } else if (/^\d+(\s+\d+)+$/.test(piece)) {
+      candidates = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+      isRange = true;
+    } else if (/^\d+$/.test(body)) {
+      candidates = [Number(body)];
+    } else if (/^\d+(\s+\d+)+$/.test(body)) {
       // "1 3 5": numbers separated by spaces only
-      for (const n of piece.split(/\s+/)) numbers.push(Number(n));
+      candidates = body.split(/\s+/).map(Number);
     } else {
       return null;
     }
+
+    const wanted = parity === "odd" ? 1 : 0;
+    const kept = parity ? candidates.filter((n) => n % 2 === wanted) : candidates;
+    if (kept.length === 0) return null;
+    if (parity) {
+      // Inside a range the odd ones are the point; only an end that was named is worth a word.
+      const named = isRange ? [candidates[0]!, candidates[candidates.length - 1]!] : candidates;
+      for (const n of named) if (n % 2 !== wanted) left.push(`${n} is not ${parity}, so it is left out`);
+    }
+    numbers.push(...kept);
   }
-  return numbers.length === 0 ? null : numbers;
+  return numbers.length === 0 ? null : { numbers, left };
 }
 
-/// Problem numbers written back compactly: runs of three or more become ranges.
-/// [1,2,3,4,5,9,13] -> "1–5, 9, 13"; [1,3,5,7] stays as it is.
+/// Problem numbers written back compactly: runs of three or more become ranges, and five or
+/// more every-other numbers become "odd" or "even" ranges.
+/// [1,2,3,4,5,9,13] -> "1–5, 9, 13"; [1,3,5,7] stays as it is; 3,5 ... 37 -> "3–37 odd".
 export function formatProblems(numbers: number[]): string {
   const sorted = [...new Set(numbers)].sort((a, b) => a - b);
   const parts: string[] = [];
   for (let i = 0; i < sorted.length; ) {
     let j = i;
     while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
-    parts.push(j - i >= 2 ? `${sorted[i]}–${sorted[j]}` : sorted.slice(i, j + 1).join(", "));
+    if (j - i >= 2) {
+      parts.push(`${sorted[i]}–${sorted[j]}`);
+      i = j + 1;
+      continue;
+    }
+    let k = i;
+    while (k + 1 < sorted.length && sorted[k + 1] === sorted[k]! + 2) k++;
+    if (k - i >= 4) {
+      parts.push(`${sorted[i]}–${sorted[k]} ${sorted[i]! % 2 ? "odd" : "even"}`);
+      i = k + 1;
+      continue;
+    }
+    parts.push(...sorted.slice(i, j + 1).map(String));
     i = j + 1;
   }
   return parts.join(", ");

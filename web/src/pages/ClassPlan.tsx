@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api/client";
+import { api, download } from "../api/client";
 import { formatDay, formatRange, today } from "../api/calendar";
 import {
   KINDS,
@@ -11,7 +11,7 @@ import {
   itemTitle,
   weekStart,
 } from "../api/plans";
-import type { PlanDay, PlanItem, PlanItemKind, PlanWorkSummary, SchoolClass } from "../api/types";
+import type { CalendarYear, PlanDay, PlanItem, PlanItemKind, PlanWorkSummary, SchoolClass } from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
 
 /// A class's lesson plan, a week at a time, laid against the school calendar: the calendar
@@ -24,6 +24,7 @@ export function ClassPlan() {
   const [start, setStart] = useState(() => weekStart(today()));
   const [editing, setEditing] = useState<string | null>(null);
   const [savedSentences, setSavedSentences] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const schoolClass = useAsync(
     async () => (await api<{ classes: SchoolClass[] }>("/classes")).classes.find((c) => c.id === classId) ?? null,
@@ -91,6 +92,7 @@ export function ClassPlan() {
             value={addDays(start, 1)}
             onChange={(e) => e.target.value && setStart(weekStart(e.target.value))}
           />
+          <button onClick={() => setExporting(true)}>Download Word</button>
         </div>
       </div>
 
@@ -156,6 +158,15 @@ export function ClassPlan() {
           </table>
         )}
       </div>
+
+      {exporting && (
+        <ExportDialog
+          classId={classId!}
+          className={schoolClass.data?.name ?? "Class"}
+          start={start}
+          onClose={() => setExporting(false)}
+        />
+      )}
 
       {savedSentences && (
         <SentencesDialog
@@ -396,7 +407,7 @@ function DayEditor({
                 <input
                   placeholder={
                     d.kind === "WORK"
-                      ? "Problems or part: 1, 3, 5, 9–21 · #1–5 · first half"
+                      ? "Problems or part: 1, 3, 5, 9–21 · 3–37 odds, 39, 41 · #1–5 · first half"
                       : "Leave blank to use everything that was assigned"
                   }
                   value={d.scope}
@@ -486,6 +497,103 @@ function DayEditor({
         </button>
       </div>
     </div>
+  );
+}
+
+/* --- Download as Word -------------------------------------------------------- */
+
+type Choice = "week" | "dates" | "year";
+
+/// The plan as a Word document to hand to students and families: the week on screen, a stretch
+/// of weeks, or the whole school year. The server leaves out weeks with no school or nothing
+/// planned yet, and says so if that is everything.
+function ExportDialog({
+  classId,
+  className,
+  start,
+  onClose,
+}: {
+  classId: string;
+  className: string;
+  start: string;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const years = useAsync(() => api<{ years: CalendarYear[] }>("/calendar/years"), []);
+  const monday = addDays(start, 1);
+  const friday = addDays(start, 5);
+  const [choice, setChoice] = useState<Choice>("week");
+  const [from, setFrom] = useState(monday);
+  const [to, setTo] = useState(addDays(start, 26));
+  const [working, setWorking] = useState(false);
+
+  const all = years.data?.years ?? [];
+  const year = all.find((y) => y.firstDay <= monday && monday <= y.lastDay) ?? all[all.length - 1] ?? null;
+
+  const [first, last] =
+    choice === "week" ? [monday, friday] : choice === "dates" ? [from, to] : year ? [year.firstDay, year.lastDay] : ["", ""];
+  const problem = !first || !last ? "Choose the dates." : last < first ? "The last date comes before the first." : null;
+
+  async function go() {
+    setWorking(true);
+    try {
+      await download(
+        `/classes/${classId}/plan/export.docx?from=${first}&to=${last}`,
+        `${className.replace(/[^a-z0-9]+/gi, "-")}-lesson-plan.docx`,
+      );
+      onClose();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+      setWorking(false);
+    }
+  }
+
+  const option = (value: Choice, label: string, disabled = false) => (
+    <label className="row" style={{ gap: 8, marginBottom: 8, opacity: disabled ? 0.5 : 1 }}>
+      <input
+        type="radio"
+        name="export-range"
+        style={{ width: "auto" }}
+        checked={choice === value}
+        disabled={disabled}
+        onChange={() => setChoice(value)}
+      />
+      {label}
+    </label>
+  );
+
+  return (
+    <Dialog
+      title="Download as Word"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button onClick={go} disabled={working || !!problem}>
+            {working ? "Making it…" : "Download"}
+          </button>
+        </>
+      }
+    >
+      <div className="small muted" style={{ marginBottom: 12 }}>
+        One page for each week, Monday to Friday, ready to print or send. Weeks with no school, or
+        with nothing planned yet, are left out. You can open it in Word and change anything before
+        you share it.
+      </div>
+      {option("week", `This week: ${formatRange(monday, friday)}`)}
+      {option("dates", "A stretch of weeks")}
+      {choice === "dates" && (
+        <div className="row wrap" style={{ margin: "0 0 10px 26px", gap: 8 }}>
+          <input type="date" style={{ width: 160 }} aria-label="First date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <span className="muted">to</span>
+          <input type="date" style={{ width: 160 }} aria-label="Last date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      )}
+      {option("year", year ? `The whole school year: ${year.name}` : "The whole school year", !year)}
+      {problem && choice === "dates" && <div className="notice warn">{problem}</div>}
+    </Dialog>
   );
 }
 
