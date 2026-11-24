@@ -317,15 +317,21 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   `PUT /classes/:id/plan/days/:date` (the whole day at once),
   `GET /classes/:id/plan/work`, `PATCH /classes/:id/plan/work/:workId` (rename it everywhere),
   `GET` and `PUT /plan/snippets`.
-- **Loading the plans already written in Word.** `api/scripts/plans/extract_plan.py` reads one of
-  the two Word plans into JSON (`pip install python-docx`), and `api/scripts/load-plan.ts` loads
-  that into a class. It is a one-off bridge for these two documents, not a feature. It is a dry
+- **Loading the plans already written in Word and Excel.** `api/scripts/plans/extract_plan.py`
+  reads one of the three plans the school has (Physics and Algebra 2 in Word, Geometry in Excel;
+  `pip install python-docx openpyxl`) into JSON, and `api/scripts/load-plan.ts` loads that into a
+  class. It is a one-off bridge for these three documents, not a feature. It is a dry
   run unless you pass `--write`, tells you which database it is using, and refuses to write to
   one that is not on this machine without `--allow-remote`. The dry run reports counts that
   disagree with the document and problem lists worth a second look.
+- **Geometry's spreadsheet** has its own quirks, handled by the `geometry` layout: Set III
+  problems are numbered from 1 again, so each lesson's Set III is its own piece of work ("Ch. 3
+  L2 Set III"); "EO" (every odd) with a range is written out so it can be counted, and without
+  one it stays text, with the document's count kept as a note on the check.
 
 ```powershell
 python api/scripts/plans/extract_plan.py physics "Introductory Physics - Mr Stehno.docx" physics.json
+python api/scripts/plans/extract_plan.py geometry "Math - Geometry Lesson Plans.xlsx" geometry.json
 npx tsx api/scripts/load-plan.ts physics.json --class "Introductory Physics"          # a dry run
 npx tsx api/scripts/load-plan.ts physics.json --class "Introductory Physics" --write
 ```

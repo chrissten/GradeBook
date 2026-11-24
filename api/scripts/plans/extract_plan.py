@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Reads one of the school's Word lesson plans and writes it as JSON for load-plan.ts.
+"""Reads one of the school's lesson plans (Word or Excel) and writes it as JSON for load-plan.ts.
 
     python extract_plan.py physics "Introductory Physics - Mr Stehno.docx" physics.json
     python extract_plan.py algebra "Math - Algebra 2 Lesson Plan - Mr Stehno.docx" algebra.json
+    python extract_plan.py geometry "Math - Geometry Lesson Plans.xlsx" geometry.json
 
-Two layouts, because the two teachers' plans are laid out differently:
+Three layouts, because the plans are laid out differently:
 
   physics   headings ("Week 7 - Oct 5 - Oct 9", "Monday, Oct 5 (At Home)") followed by
             "▹ Verb: thing" lines with sub-notes. Dates are in the document.
@@ -12,8 +13,11 @@ Two layouts, because the two teachers' plans are laid out differently:
             ("Monday:", "Tuesday:"). The cells in order are instructional weeks
             FIRST_WEEK, FIRST_WEEK+1, ... so the output carries week and weekday, and the
             loader finds the dates from the school calendar.
+  geometry  a spreadsheet (needs openpyxl): one table per week with a real date above each
+            day's cell. Independent work on Mon/Wed/Fri; instruction, tests and the
+            "independent work check" on Tue/Thu. See the notes above extract_geometry.
 
-This is a one-off bridge, not a product feature: it reads these two documents as they stand
+This is a one-off bridge, not a product feature: it reads these three documents as they stand
 and makes its best guess at each line. Anything it cannot place it keeps as plain text, and
 the load-plan.ts dry run reports what did not line up, so the rest is fixed in the editor.
 Needs python-docx (pip install python-docx).
@@ -528,16 +532,345 @@ def algebra_pieces(text):
 
 # ---------------------------------------------------------------------------------------
 
+# Geometry: a spreadsheet, one table per week, a real date above each day's cell
+# ---------------------------------------------------------------------------------------
+#
+# A cell holds one day. Lines marked "•" are headings or lines; lines marked "–" sit under the
+# one above. Monday/Wednesday/Friday cells are "Independent work": a heading "Chapter 3", then
+# "L2: (1 - 31)" lines (and "Set III", whose problems are numbered from 1 again, apart from
+# the lesson's). Tuesday/Thursday cells are "Instruction Day" or "Test Day": memory work, what
+# is taught, and an "Independent work check" naming what was assigned, with a count.
+#
+# Choices made here, and worth knowing:
+#   * A lesson's work is titled the way the plan writes it: "Ch. 3 L2". Set III is its own
+#     piece of work ("Ch. 3 L2 Set III") because its numbers start again at 1.
+#   * "EO" means every odd problem. With a range, "L3 EO (1-54)" is written out (1, 3, ... 53)
+#     so the plan can count it; without one ("Algebra Review Every Odd (EO)") it stays text.
+#   * A check's counts, "(31 exercises) & (5 exercises)", are one per part assigned, with a
+#     trailing one for Set III when there is one. Where the plan cannot count the work
+#     (an every-odd list with no range, a Set III with no numbers) the document's count is
+#     kept as a note on the check instead.
+
+EVERY_ODD = re.compile(r"\bEvery\s+Od+\b\s*(?:\(\s*EO\s*\))?|\bEO\b", re.I)
+RUNNING_LIST = re.compile(r"^(?:Update|Start)\s+your running list", re.I)
+
+
+def geo_lines(cell):
+    """A cell as [[level, text], ...]: level 1 is a '•' line, 2 a '–' line under it, 0 neither.
+    A line that only carries on the one above ('& (12 exercises)') is joined to it."""
+    lines = []
+    for raw in str(cell).replace("\r", "").split("\n"):
+        s = raw.replace(" ", " ").strip()
+        if not s:
+            continue
+        level = 0
+        if s[0] == "•":
+            level, s = 1, s[1:]
+        elif s[0] == "–":
+            level, s = 2, s[1:]
+        s = re.sub(r"\s+", " ", s.replace("–", "-")).strip()
+        if not s:
+            continue
+        if s.startswith("&") and lines:
+            lines[-1][1] += " " + s
+        else:
+            lines.append([level, s])
+    return lines
+
+
+def geo_scope(text):
+    """'(1 - 31)' -> '1-31'; '(42 - 45 & 48)' -> '42-45, 48'; 'EO (1-54)' -> '1, 3, ..., 53';
+    text that is not numbers is kept as it reads ('Every odd', 'All sets')."""
+    t = (text or "").strip()
+    t = re.sub(r"^(?:Exercises|Problems)\b\s*", "", t, flags=re.I)
+    odd = bool(EVERY_ODD.search(t))
+    t = EVERY_ODD.sub(" ", t).replace("&", ",")
+    t = re.sub(r"[()]", " ", t)
+    t = re.sub(r"\s*-\s*", "-", t)
+    t = re.sub(r"\s*,\s*", ", ", re.sub(r"\s+", " ", t)).strip(" ,.;:")
+    if not t:
+        return "Every odd" if odd else None
+    numbers = problem_numbers(t)
+    if numbers is None:
+        t = t.capitalize() if t.isupper() else t
+        return f"Every odd {t}" if odd else t
+    return ", ".join(str(n) for n in numbers if n % 2 == 1) if odd else t
+
+
+def geo_topic(text):
+    t = tidy(text)
+    t = re.sub(r"^h\.\s*(?=\d)", "Ch. ", t)             # "h. 5 L2 & L3" is Ch. 5
+    t = re.sub(r"\b(Ch\.\s*\d+)\.", r"\1", t)           # "Ch. 1. L3" -> "Ch. 1 L3"
+    t = re.sub(r"\b(L\d+)\s*-\s*(L\d+)", r"\1-\2", t)   # "L5- L6" -> "L5-L6"
+    return t
+
+
+def geo_title(chapter, section):
+    return f"Ch. {chapter} {section}" if chapter else section
+
+
+def geo_home(lines, works):
+    """A Monday/Wednesday/Friday cell: what to write down and what to complete."""
+    slots, by_title = [], {}    # slots: ("item", dict) or ("work", title), in the order written
+    state = {"chapter": None, "section": None}
+
+    def add(title, scope=None, note=None):
+        entry = by_title.get(title)
+        if entry is None:
+            entry = by_title[title] = {"parts": [], "notes": []}
+            slots.append(("work", title))
+        if scope:
+            entry["parts"].append(scope)
+        if note and note not in entry["notes"]:
+            entry["notes"].append(note)
+
+    def part(rest, original):
+        rest = rest.strip(" ,.;:")
+        if not rest:
+            return
+        if state["section"] is None:
+            slots.append(("item", {"kind": "NOTE", "text": tidy(original), "scope": None, "notes": []}))
+            return
+        base = geo_title(state["chapter"], state["section"])
+        set3 = re.match(r"^Set III\b\s*[-:]?\s*(.*)$", rest, re.I)
+        if set3:
+            tail, note = set3.group(1), None
+            if re.search(r"\boptional\b", tail, re.I):
+                note, tail = "Optional", re.sub(r"\(?\boptional\b\)?", " ", tail, flags=re.I)
+            add(base + " Set III", geo_scope(tail), note)
+        else:
+            add(base, geo_scope(rest))
+
+    def handle(s):
+        s = s.strip(" ,.;:")
+        if not s:
+            return
+        if RUNNING_LIST.match(s):
+            slots.append(("item", {"kind": "WRITE", "text": tidy(s) + ".", "scope": None, "notes": []}))
+            return
+        m = re.match(r"^(?:1st|First) Semester Final Prep\.?\s*(.*)$", s, re.I)
+        if m:
+            alg = re.match(r"^(?:Algebra|Alg\.)\s*Review\s*(.*)$", m.group(1), re.I)
+            add("Fall Semester Final Prep" + (" Algebra Review" if alg else ""), geo_scope(alg.group(1) if alg else m.group(1)))
+            return
+        m = re.match(r"^Chapter\s*(\d+)\s*(.*)$", s, re.I)
+        if m:
+            state["chapter"], state["section"] = m.group(1), None
+            handle(m.group(2))
+            return
+        m = re.match(r"^Summary and Review\s*(\d+)?\s*[-:]?\s*(.*)$", s, re.I)
+        if m:
+            if m.group(1):
+                state["chapter"] = m.group(1)
+            state["section"] = "Summary and Review"
+            part(m.group(2), s)
+            return
+        m = re.match(r"^(?:Algebra|Alg\.)\s*Review\s*[-:]?\s*(.*)$", s, re.I)
+        if m:
+            state["section"] = "Algebra Review"
+            part(m.group(1), s)
+            return
+        m = re.match(r"^L(\d+)\s*[:.]?\s*(.*)$", s)
+        if m:
+            state["section"] = f"L{m.group(1)}"
+            part(m.group(2), s)
+            return
+        part(s, s)
+
+    for _, s in lines:
+        if re.fullmatch(r"ind\w*pendent work", s, re.I):
+            continue
+        handle(s)
+
+    items = []
+    for kind, value in slots:
+        if kind == "item":
+            items.append(value)
+            continue
+        parts = by_title[value]["parts"]
+        numeric = [p for p in parts if problem_numbers(p) is not None]
+        words = [p for p in parts if problem_numbers(p) is None]
+        scope = ", ".join(numeric) if numeric else (words[0] if words else None)
+        item = work_item("WORK", value, scope, by_title[value]["notes"] + [w for w in words if w != scope], None, works)
+        works.parts.setdefault(item["work"], []).extend(parts)
+        items.append(item)
+    return items
+
+
+def split_amp(text):
+    """Split on '&' outside parentheses: '(36 exercises & 20 exercises)' stays whole."""
+    parts, depth, current = [], 0, ""
+    for ch in text:
+        depth += (ch == "(") - (ch == ")" and depth > 0)
+        if ch == "&" and depth == 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += ch
+    parts.append(current)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def geo_piece(text):
+    counts = [int(n) for n in re.findall(r"(\d+)\s*exercises?\b", text, re.I)]
+    scope = re.search(r"\(\s*(\d[\d\s,\-]*?)\s*\)", text)
+    label = re.sub(r"\([^)]*\)", " ", text)
+    label = EVERY_ODD.sub(" ", re.sub(r"\b\d+\s*exercises?\b", " ", label, flags=re.I))
+    return {"label": tidy(label), "counts": counts, "scope": geo_scope(scope.group(1)) if scope else None}
+
+
+def geo_resolve(label, context_chapter, works):
+    """'L3', 'Ch. 4 L1', 'Summary and Review 4', 'Algebra Review EO' -> (chapter, section).
+    A label with no chapter takes the heading's, else the chapter of the latest matching work."""
+    chapter = None
+    m = re.search(r"\b(?:Ch\.?|Chapter)\s*(\d+)", label, re.I)
+    if m:
+        chapter = m.group(1)
+    section = None
+    m = re.search(r"\bL(\d+)\b", label)
+    if m:
+        section = f"L{m.group(1)}"
+    elif re.search(r"Summary and Review", label, re.I):
+        section = "Summary and Review"
+        m = re.search(r"Review\s*(\d+)", label, re.I)
+        if m and chapter is None:
+            chapter = m.group(1)
+    elif re.search(r"\b(?:Algebra|Alg\.)\s*Review", label, re.I):
+        section = "Algebra Review"
+    if section and chapter is None:
+        chapter = context_chapter
+    if section and chapter is None:
+        for title in reversed(list(works.titles.values())):
+            m = re.fullmatch(rf"Ch\. (\d+) {re.escape(section)}", title)
+            if m:
+                chapter = m.group(1)
+                break
+    return chapter, section
+
+
+def geo_check(title, scope, expected, works):
+    found = works.find(title)
+    countable = bool(problem_numbers(scope)) or bool(works.assigned.get(found or title))
+    notes = []
+    if expected is not None and not countable:
+        notes.append(f"{expected} exercise" + ("" if expected == 1 else "s"))
+        expected = None
+    return work_item("CHECK", title, scope, notes, expected, works)
+
+
+def geo_checks(text, context_chapter, works):
+    """One line under 'Independent work check': 'Ch. 6 L1 (10 exercises) & (11 exercises) & 1 exercise'."""
+    text = re.sub(r"\(\s*\d+\s*sets?\s*,\s*", "(", text)  # "(3 sets, 36 exercises)"
+    groups = []
+    for piece in (geo_piece(p) for p in split_amp(text)):
+        if not piece["label"]:
+            if groups:
+                groups[-1]["counts"] += piece["counts"]
+        elif re.fullmatch(r"Set III", piece["label"], re.I) and groups:
+            groups[-1]["set3"] = piece
+        else:
+            groups.append({"label": piece["label"], "counts": list(piece["counts"]), "scope": piece["scope"], "set3": None})
+
+    items = []
+    for g in groups:
+        chapter, section = geo_resolve(g["label"], context_chapter, works)
+        title = geo_title(chapter, section) if section else g["label"]
+        found = works.find(title)
+        set3_title = title + " Set III"
+        set3_found = works.find(set3_title)
+        parts = len(works.parts.get(found or title, []))
+        counts, set3, set3_expected, base_expected = list(g["counts"]), g["set3"], None, None
+        if set3 is not None and set3["counts"] and not counts:
+            # "L3 & Set III (29 exercises)": one count for both
+            set3_expected = len(works.assigned.get(set3_found or set3_title, ())) or None
+            base_expected = set3["counts"][0] - (set3_expected or 0)
+        else:
+            if set3 is not None:
+                set3_expected = sum(set3["counts"]) or None
+            elif set3_found and parts and len(counts) == parts + 1:
+                set3, set3_expected = {"scope": None}, counts.pop()  # the last count is Set III's
+            base_expected = sum(counts) if counts else None
+        items.append(geo_check(title, g["scope"], base_expected, works))
+        if set3 is not None:
+            items.append(geo_check(set3_title, set3["scope"], set3_expected, works))
+    return items
+
+
+def geo_campus(lines, works):
+    """A Tuesday/Thursday cell: memory work, instruction, a test, and the independent work check."""
+    groups = []
+    for level, s in lines:
+        if level == 2 and groups:
+            groups[-1][1].append(s)
+        else:
+            groups.append([s, []])
+    items = []
+    for head, subs in groups:
+        low = head.lower().strip(" :")
+        if re.fullmatch(r"(?:instruction|test) day", low):
+            continue
+        if low.startswith("memory work"):
+            items.append({"kind": "ACTIVITY", "text": "Memory work", "scope": None, "notes": []})
+        elif low.startswith("independent work check"):
+            chapter = re.search(r"\b(?:Ch\.?|Chapter)\s*(\d+)", head)
+            for s in subs:
+                items.extend(geo_checks(s, chapter.group(1) if chapter else None, works))
+        elif re.match(r"instruction\b", low):
+            rest = geo_topic(re.sub(r"^Instruction\b\s*[:.]?\s*", "", head, flags=re.I))
+            subs_t = [geo_topic(s) for s in subs]
+            if rest:
+                text, notes = "Instruction " + rest, subs_t
+            else:
+                text, notes = ("Instruction " + " and ".join(subs_t) if subs_t else "Instruction"), []
+            items.append({"kind": "TOPIC", "text": text, "scope": None, "notes": notes})
+        elif re.match(r"test\b", low) or re.search(r"\bfinal\b", low):
+            items.append({"kind": "TEST", "text": tidy(head), "scope": None, "notes": [geo_topic(s) for s in subs]})
+        else:
+            items.append({"kind": "TOPIC", "text": geo_topic(head), "scope": None, "notes": [geo_topic(s) for s in subs]})
+    return items
+
+
+def extract_geometry(path):
+    import openpyxl
+
+    sheet = openpyxl.load_workbook(path, data_only=True).worksheets[0]
+    works = Works(lambda title: title.lower())
+    works.parts = {}  # title -> the parts it was assigned in, as written ("1-10", "18-29", ...)
+    days = []
+    for r in range(1, sheet.max_row + 1):
+        head = sheet.cell(r, 2).value
+        if not (isinstance(head, str) and re.match(r"\s*Week\b", head)):
+            continue
+        for index in range(5):
+            date = sheet.cell(r + 2, 2 + index).value
+            cell = sheet.cell(r + 3, 2 + index).value
+            assert isinstance(date, datetime.datetime) and date.weekday() == index, (r, index, date)
+            if not cell or not str(cell).strip():
+                continue
+            lines = geo_lines(cell)
+            items = geo_campus(lines, works) if index in (1, 3) else geo_home(lines, works)
+            if items:
+                days.append({"date": date.date().isoformat(), "noClass": None, "items": items})
+    return finalize(days, works)
+
+
+# ---------------------------------------------------------------------------------------
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("layout", choices=["physics", "algebra"])
-    parser.add_argument("docx")
+    parser.add_argument("layout", choices=["physics", "algebra", "geometry"])
+    parser.add_argument("docx", metavar="file", help="the Word plan (physics, algebra) or the spreadsheet (geometry)")
     parser.add_argument("out")
     parser.add_argument("--first-week", type=int, default=7, help="algebra: the instructional week of the first cell (default 7)")
     args = parser.parse_args()
 
-    days = extract_physics(args.docx) if args.layout == "physics" else extract_algebra(args.docx, args.first_week)
+    if args.layout == "physics":
+        days = extract_physics(args.docx)
+    elif args.layout == "algebra":
+        days = extract_algebra(args.docx, args.first_week)
+    else:
+        days = extract_geometry(args.docx)
     items = [i for d in days for i in d["items"]]
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump({"layout": args.layout, "source": args.docx.replace("\\", "/").split("/")[-1], "days": days}, f, ensure_ascii=False, indent=1)

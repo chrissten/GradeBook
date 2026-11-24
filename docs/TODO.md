@@ -457,12 +457,35 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   checking at home"), and lab reports are tracked as their writing steps, not as a piece of work.
   Both are quick to fix by hand.
 
+**Geometry (third plan, loaded 2026-11-24)**
+- Geometry's fall plan is an Excel file (`Math - Geometry Lesson Plans.xlsx`): 16 weekly tables
+  with real dates, 17 Aug to 18 Dec. It matches the calendar (skipped weeks included, 8 Dec blank)
+  and is the **first plan that has weeks 1-6**. The `geometry` layout in `extract_plan.py` loads
+  it: 77 days, 188 lines, 61 pieces of work. Same rhythm as Algebra: Mon/Wed/Fri independent
+  work, Tue/Thu instruction, a test, and an "independent work check".
+- **What the editor cannot yet say:** "every odd" (EO) in a problem list; Set III, whose numbers
+  restart at 1 (loaded as its own work per lesson); two separately numbered sets in one work
+  (Ch. 7 Summary and Review: `1-35` and `1-61`, which the plan counts as 61, not 96).
+- **The document's check counts are one short for a range that does not start at 1.** Of 42
+  checks with a count to compare, 26 agree with their list. 13 more are exactly the lists counted
+  as b-a for each range after the first (`9-18` counted as 9, `26-45` as 19). The plan counts
+  them correctly, which is the point of counting from the list. Not explained: Mon 1 Dec "Ch. 6
+  L4 (28 & 20 exercises)" (that lesson was assigned and checked on 16-17 Nov, 17 problems); Tue
+  25 Aug "Ch. 1 L4 (20 exercises)" counts the lesson and its Set III together.
+- **Typos and gaps in the document:** Fri 28 Aug "Ch. 2 L1" lists `1-25` and `21-30` (21-25
+  twice); Tue 6 Oct checks "Ch. 4 L7" but means Ch. 3 L7 (Ch. 4 L7 is assigned 21 Oct), so the
+  loaded plan has a check on a work not yet assigned; Tue 8 Sep checks "Ch. 2 L5" and its Set
+  III, which were never assigned (probably in-class work); Thu 29 Oct says "h. 5 L2" (loaded as
+  Ch. 5). Set III has no problem numbers on 7 lines, so its sizes show as blank.
+- Not yet done for Geometry: the spring semester, and a check of the loaded plan by the teacher.
+
 **Still open**
 - **The daily task list (layer 3):** each student's lines for a date, merged across their classes,
   and a family and student screen to read the plan. The API already allows a family to read a plan.
-- **Weeks 1-6 (18 Aug - 2 Oct) have no written plans, by design of history:** the school is new
-  this year, so those weeks were taught without them. They are to be backfilled for future
-  years. The spring semester's plans are not written yet either.
+- **Weeks 1-6 (18 Aug - 25 Sep) have no written plans for Physics and Algebra 2 (Geometry has
+  them), by design of history:** the school is new this year, so those weeks were taught
+  without them. They are to be backfilled for future years. The spring semester's plans (weeks
+  17-33) are not written for any of the three.
 - **Carrying a plan into next year.** A plan is stored by date, but both existing plans are really
   addressed by instructional week and weekday (Algebra's has no dates at all), and the loader
   already turns a week and weekday into a date through the calendar. Reusing this year's plans
@@ -480,7 +503,7 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 ### Questions to take back to the head of school and the teachers (lesson plans)
 
 1. **The spring semester:** who writes those plans, and by when? (Weeks 1-6 are answered: none
-   exist, and they will be backfilled for future years.)
+   exist for Physics and Algebra 2, and they will be backfilled for future years.)
 2. **Who owns a due date,** the plan or the gradebook? The editor can keep them in step if one is
    the source.
 3. **Do other teachers' plans look like these two?** The format comes from one teacher's two
