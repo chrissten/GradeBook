@@ -25,6 +25,7 @@ const assignmentSchema = z.object({
   position: z.number(),
   copiedFromId: z.string().nullable(),
   fromPlan: z.boolean(),
+  planWorkId: z.string().nullable(),
   scoreCount: z.number().nullable(),
   homeworkCount: z.number().nullable(),
 });
@@ -37,8 +38,9 @@ const assignmentInput = z.object({
   pointsPossible: z.number().min(0).max(100_000),
   /// Relative weight inside the category, not a percentage of the grade.
   weight: z.number().min(0).max(1000).default(1),
-  assignedOn: z.coerce.date().optional(),
-  dueOn: z.coerce.date().optional(),
+  /// null clears the date.
+  assignedOn: z.union([z.null(), z.coerce.date()]).optional(),
+  dueOn: z.union([z.null(), z.coerce.date()]).optional(),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("PUBLISHED"),
   /// Adds points without adding to the points possible, so a student can finish
   /// above 100%.

@@ -5,6 +5,7 @@ import type { Assignment, Category, GradeCode, Gradebook, Grid, Score } from "..
 import { Dialog, Field, Spinner, errorMessage, percent, useToast } from "../components/common";
 import { useAuth } from "../auth/AuthContext";
 import { accessFor } from "../auth/roles";
+import { AssignmentEditor } from "../components/AssignmentEditor";
 
 const key = (assignmentId: string, studentId: string) => `${assignmentId}:${studentId}`;
 
@@ -102,6 +103,7 @@ export function GradebookGrid() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Record<string, "saving" | "error">>({});
   const [markRemaining, setMarkRemaining] = useState<Assignment | null>(null);
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
   /// A teacher who picks a code that needs an administrator's approval (Excused)
   /// is asked why first: the reason is what the administrator decides on.
   const [askReason, setAskReason] = useState<{
@@ -413,6 +415,15 @@ export function GradebookGrid() {
                         <button
                           className="ghost small"
                           style={{ padding: "2px 4px", fontSize: "0.72rem" }}
+                          title="Change its name, points, weight, dates or status"
+                          aria-label={`Edit ${assignment.name}`}
+                          onClick={() => setEditingAssignment(assignment)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="ghost small"
+                          style={{ padding: "2px 4px", fontSize: "0.72rem" }}
                           onClick={() => setMarkRemaining(assignment)}
                         >
                           Mark remaining…
@@ -540,6 +551,20 @@ export function GradebookGrid() {
             const { assignmentId, studentId, raw } = askReason;
             setAskReason(null);
             void save(assignmentId, studentId, raw, reason);
+          }}
+        />
+      )}
+
+      {editingAssignment && (
+        <AssignmentEditor
+          gradebookId={gradebook.id}
+          classId={gradebook.sectionId}
+          categories={categories}
+          assignment={editingAssignment}
+          onClose={() => setEditingAssignment(null)}
+          onSaved={() => {
+            setEditingAssignment(null);
+            void load();
           }}
         />
       )}

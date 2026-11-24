@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, download } from "../api/client";
 import { formatDay, formatRange, today } from "../api/calendar";
 import {
@@ -16,6 +16,7 @@ import type {
   PlanDay,
   PlanItem,
   PlanItemKind,
+  PlanWorkAssignment,
   PlanWorkLine,
   PlanWorkSummary,
   SchoolClass,
@@ -33,7 +34,10 @@ export function ClassPlan() {
   const [editing, setEditing] = useState<string | null>(null);
   const [savedSentences, setSavedSentences] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [editingWork, setEditingWork] = useState<PlanWorkSummary | null>(null);
+  const [editingWork, setEditingWork] = useState<{ id: string; title: string } | null>(null);
+  /// `?work=<id>` opens a piece of work and `?date=<day>` goes to that week, so the gradebook (and a
+  /// link anywhere else) can land on exactly what it means.
+  const [params, setParams] = useSearchParams();
 
   const schoolClass = useAsync(
     async () => (await api<{ classes: SchoolClass[] }>("/classes")).classes.find((c) => c.id === classId) ?? null,
@@ -45,6 +49,17 @@ export function ClassPlan() {
   );
   const work = useAsync(() => api<{ work: PlanWorkSummary[] }>(`/classes/${classId}/plan/work`), [classId]);
   const sentences = useAsync(() => api<{ snippets: string[] }>("/plan/snippets"), []);
+
+  const wantedWork = params.get("work");
+  const wantedDate = params.get("date");
+  useEffect(() => {
+    if (wantedDate && /^\d{4}-\d{2}-\d{2}$/.test(wantedDate)) setStart(weekStart(wantedDate));
+    if (wantedWork && work.data) {
+      const found = work.data.work.find((w) => w.id === wantedWork);
+      if (found) setEditingWork(found);
+    }
+    if (wantedDate || (wantedWork && work.data)) setParams({}, { replace: true });
+  }, [wantedWork, wantedDate, work.data, setParams]);
 
   if (plan.loading && !plan.data) return <Spinner />;
   if (plan.error) return <div className="notice error">{plan.error}</div>;
@@ -109,7 +124,7 @@ export function ClassPlan() {
               }}
             />
           ) : (
-            <DayCard key={day.date} day={day} onEdit={() => setEditing(day.date)} />
+            <DayCard key={day.date} day={day} onEdit={() => setEditing(day.date)} onOpenWork={setEditingWork} />
           ),
         )}
       </div>
@@ -214,7 +229,15 @@ function typeChip(day: PlanDay) {
 
 const isLesson = (day: PlanDay) => day.type === "CAMPUS" || day.type === "HOMESCHOOL";
 
-function DayCard({ day, onEdit }: { day: PlanDay; onEdit: () => void }) {
+function DayCard({
+  day,
+  onEdit,
+  onOpenWork,
+}: {
+  day: PlanDay;
+  onEdit: () => void;
+  onOpenWork: (work: { id: string; title: string }) => void;
+}) {
   const lesson = isLesson(day);
   return (
     <div className="card plan-day">
@@ -235,7 +258,7 @@ function DayCard({ day, onEdit }: { day: PlanDay; onEdit: () => void }) {
       {day.items.length > 0 && (
         <ul className="plan-lines">
           {day.items.map((item) => (
-            <ItemLine key={item.id} item={item} />
+            <ItemLine key={item.id} item={item} onOpenWork={onOpenWork} />
           ))}
         </ul>
       )}
@@ -248,12 +271,23 @@ function DayCard({ day, onEdit }: { day: PlanDay; onEdit: () => void }) {
   );
 }
 
-function ItemLine({ item }: { item: PlanItem }) {
+function ItemLine({ item, onOpenWork }: { item: PlanItem; onOpenWork: (work: { id: string; title: string }) => void }) {
   const size = countText(item.count);
   return (
     <li>
       <div>
-        <strong>{KINDS[item.kind].label}:</strong> {itemTitle(item)}
+        <strong>{KINDS[item.kind].label}:</strong>{" "}
+        {item.work ? (
+          <button
+            className="linklike"
+            title="Open this work: its name, days and problems, and where it is in the gradebook"
+            onClick={() => onOpenWork(item.work!)}
+          >
+            {itemTitle(item)}
+          </button>
+        ) : (
+          itemTitle(item)
+        )}
         {item.kind === "WORK" && item.scope && <span className="muted"> — {item.scope}</span>}
         {item.kind !== "WORK" && isWorkKind(item.kind) && item.scope && !size && (
           <span className="muted"> — {item.scope}</span>
@@ -530,14 +564,17 @@ function WorkDialog({
   onSaved,
 }: {
   classId: string;
-  work: PlanWorkSummary;
+  work: { id: string; title: string };
   onClose: () => void;
   onGoTo: (date: string) => void;
   onSaved: () => void;
 }) {
   const toast = useToast();
   const loaded = useAsync(
-    () => api<{ work: PlanWorkSummary; lines: PlanWorkLine[] }>(`/classes/${classId}/plan/work/${work.id}`),
+    () =>
+      api<{ work: PlanWorkSummary; lines: PlanWorkLine[]; assignments: PlanWorkAssignment[] }>(
+        `/classes/${classId}/plan/work/${work.id}`,
+      ),
     [classId, work.id],
   );
   const [title, setTitle] = useState(work.title);
@@ -703,6 +740,22 @@ function WorkDialog({
       )}
       {!loaded.loading && !loaded.error && lines.length === 0 && (
         <div className="small muted">No line mentions this work any more.</div>
+      )}
+
+      {(loaded.data?.assignments.length ?? 0) > 0 && (
+        <>
+          <h3 style={{ margin: "16px 0 6px" }}>In the gradebook</h3>
+          {loaded.data!.assignments.map((a) => (
+            <div key={a.id} className="work-line row spread" style={{ gap: 8 }}>
+              <span>
+                {a.gradebookName}
+                {a.status !== "PUBLISHED" && <span className="muted"> · {a.status.toLowerCase()}</span>}
+              </span>
+              <Link to={`/gradebooks/${a.gradebookId}/setup?assignment=${a.id}`}>Open the assignment →</Link>
+            </div>
+          ))}
+          <div className="small muted">Its name and dates come from this plan; points, weight and category are set there.</div>
+        </>
       )}
     </Dialog>
   );

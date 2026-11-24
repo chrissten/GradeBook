@@ -239,6 +239,7 @@ or removed.
 | Commit shown on sign-in page and footer | Know which version is live | 2026-11-24 | No |
 | Gradebook filled from the lesson plan (homework and tests, out of 100, per-class category weights) | Asked for by Chris Stehno (teacher) in conversation, not in the wishlist; part of REQ-008's direction | 2026-11-24 | No |
 | Edit a piece of work from the plan's work list, moving its lines to other days | Asked for by Chris Stehno in conversation | 2026-11-24 | No |
+| Assignment editor (edit name, points, weight, dates, status; reachable from the gradebook list, grid and lesson plan) | Asked for by Chris Stehno in conversation: there was no way to edit an assignment, and screens should link to each other | 2026-11-24 | No |
 | Assignment dates shown a day early in US timezones, fixed | A bug found while checking the plan-fed gradebook | 2026-11-24 | No |
 
 ## Open questions for stakeholders

@@ -108,6 +108,8 @@ export interface Assignment {
   copiedFromId: string | null;
   /// Made by the lesson plan, which owns its name and dates.
   fromPlan: boolean;
+  /// The piece of plan work behind it, when it came from homework in the plan.
+  planWorkId: string | null;
   scoreCount: number | null;
   /// Dropbox homework for this assignment not yet ticked off as completed.
   homeworkCount: number | null;
@@ -538,6 +540,16 @@ export interface PlanWorkLine {
   shown: string | null;
   count: number | null;
   warnings: string[];
+}
+
+/// A gradebook assignment a gradebook that follows the plan made from a piece of work.
+export interface PlanWorkAssignment {
+  id: string;
+  name: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  gradebookId: string;
+  gradebookName: string;
+  termName: string | null;
 }
 
 export interface PlanWorkSummary {

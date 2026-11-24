@@ -1,14 +1,19 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Assignment, Category, Gradebook, PlanRole } from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+import { AssignmentEditor } from "../components/AssignmentEditor";
 import { dayOnly } from "../api/calendar";
 
 export function GradebookSetup() {
   const { gradebookId } = useParams();
   const toast = useToast();
-  const [dialog, setDialog] = useState<"preload" | "copy" | "template" | "assignment" | null>(null);
+  const [dialog, setDialog] = useState<"preload" | "copy" | "template" | null>(null);
+  /// The assignment being changed, "new" for a new one. `?assignment=<id>` opens one directly, so
+  /// the lesson plan and the grid can link straight to it.
+  const [editing, setEditing] = useState<Assignment | "new" | null>(null);
+  const [params, setParams] = useSearchParams();
 
   const { data, loading, error, reload } = useAsync(async () => {
     const [detail, assignments, sources] = await Promise.all([
@@ -26,6 +31,14 @@ export function GradebookSetup() {
       sources: sources.gradebooks.filter((g) => g.id !== gradebookId),
     };
   }, [gradebookId]);
+
+  const wanted = params.get("assignment");
+  useEffect(() => {
+    if (!wanted || !data) return;
+    const found = data.assignments.find((a) => a.id === wanted);
+    if (found) setEditing(found);
+    setParams({}, { replace: true });
+  }, [wanted, data, setParams]);
 
   if (loading) return <Spinner />;
   if (error) return <div className="notice error">{error}</div>;
@@ -231,7 +244,7 @@ export function GradebookSetup() {
             <button className="secondary" onClick={() => setDialog("preload")}>
               Preload a list
             </button>
-            <button onClick={() => setDialog("assignment")}>Add one</button>
+            <button onClick={() => setEditing("new")}>Add one</button>
           </div>
         </div>
 
@@ -251,13 +264,14 @@ export function GradebookSetup() {
                 <th>Due</th>
                 <th>Status</th>
                 <th className="num">Marked</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {data.assignments.map((assignment) => {
                 const category = data.categories.find((c) => c.id === assignment.categoryId);
                 return (
-                  <tr key={assignment.id}>
+                  <tr key={assignment.id} className="clickable" onClick={() => setEditing(assignment)}>
                     <td>
                       {assignment.name}
                       {assignment.isExtraCredit && <span className="chip"> extra credit</span>}
@@ -284,6 +298,11 @@ export function GradebookSetup() {
                       <span className="chip">{assignment.status.toLowerCase()}</span>
                     </td>
                     <td className="num">{assignment.scoreCount ?? 0}</td>
+                    <td className="num">
+                      <button className="ghost small" aria-label={`Edit ${assignment.name}`}>
+                        Edit
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -320,13 +339,15 @@ export function GradebookSetup() {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === "assignment" && (
-        <AssignmentDialog
+      {editing && (
+        <AssignmentEditor
           gradebookId={gradebookId!}
+          classId={data.gradebook.sectionId}
           categories={data.categories}
-          onClose={() => setDialog(null)}
-          onDone={() => {
-            setDialog(null);
+          assignment={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
             reload();
           }}
         />
@@ -663,146 +684,6 @@ function SaveTemplateDialog({
         />
         Share it with every teacher (administrators only)
       </label>
-    </Dialog>
-  );
-}
-
-function AssignmentDialog({
-  gradebookId,
-  categories,
-  onClose,
-  onDone,
-}: {
-  gradebookId: string;
-  categories: Category[];
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const toast = useToast();
-  const [name, setName] = useState("");
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
-  const [pointsPossible, setPoints] = useState("100");
-  const [weight, setWeight] = useState("1");
-  const [dueOn, setDue] = useState("");
-  const [isExtraCredit, setExtra] = useState(false);
-  const [isPending, setPending] = useState(false);
-  const [status, setStatus] = useState<"PUBLISHED" | "DRAFT">("PUBLISHED");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api(`/gradebooks/${gradebookId}/assignments`, {
-        method: "POST",
-        body: {
-          name,
-          categoryId: categoryId || null,
-          pointsPossible: Number(pointsPossible),
-          weight: Number(weight),
-          dueOn: dueOn || undefined,
-          isExtraCredit,
-          isPending,
-          status,
-        },
-      });
-      toast.show("Assignment added.");
-      onDone();
-    } catch (caught) {
-      setError(errorMessage(caught));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog
-      title="Add an assignment"
-      onClose={onClose}
-      footer={
-        <>
-          <button className="secondary" type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" form="assignment-form" disabled={busy}>
-            {busy ? "Adding…" : "Add"}
-          </button>
-        </>
-      }
-    >
-      <form id="assignment-form" onSubmit={submit}>
-        {error && (
-          <div className="notice error" style={{ marginBottom: 12 }}>
-            {error}
-          </div>
-        )}
-        <Field label="Name">
-          <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
-        </Field>
-        <Field label="Category">
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Uncategorised</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name} ({category.weight}%)
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="fields">
-          <Field label="Points possible">
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              value={pointsPossible}
-              onChange={(e) => setPoints(e.target.value)}
-              required
-            />
-          </Field>
-          <Field label="Weight in category" hint="1 is normal; 2 counts double.">
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-            />
-          </Field>
-          <Field label="Due">
-            <input type="date" value={dueOn} onChange={(e) => setDue(e.target.value)} />
-          </Field>
-        </div>
-        <label className="row small" style={{ gap: 8, marginBottom: 10 }}>
-          <input
-            type="checkbox"
-            style={{ width: "auto" }}
-            checked={isExtraCredit}
-            onChange={(e) => setExtra(e.target.checked)}
-          />
-          Extra credit — adds points without adding to the points possible
-        </label>
-        <label className="row small" style={{ gap: 8, marginBottom: 10 }}>
-          <input
-            type="checkbox"
-            style={{ width: "auto" }}
-            checked={isPending}
-            onChange={(e) => setPending(e.target.checked)}
-          />
-          Handed in, not marked yet — it waits in your queue, and families are told the work
-          arrived
-        </label>
-        <Field label="Status">
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as "PUBLISHED" | "DRAFT")}
-          >
-            <option value="PUBLISHED">Published — counts in the grade</option>
-            <option value="DRAFT">Draft — mine only, counts for nothing</option>
-          </select>
-        </Field>
-      </form>
     </Dialog>
   );
 }

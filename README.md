@@ -341,7 +341,10 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   (points, weight, category, status, marks), and anything added by hand (quizzes, participation)
   is left alone. Work taken out of the plan is removed from the gradebook if unmarked and kept
   as an ordinary assignment if it holds marks; a plan-made assignment cannot be deleted in the
-  gradebook (archive it, or take the work out of the plan). **Update from lesson plan** on Set up
+  gradebook (archive it, or take the work out of the plan). **Edit** on an assignment (its row in
+  Set up or its column in the grid) opens the assignment editor; for a plan-made one the name and
+  dates are shown but changed in the plan, with a link there, and the plan's work popup links back
+  ("In the gradebook"). **Update from lesson plan** on Set up
   runs it by hand (`POST /gradebooks/:id/sync-plan`); `api/src/lib/planGradebook.ts` and its test
   are the rules.
 - **Download as Word.** The plan page's **Download Word** button gives a `.docx` to hand to
@@ -731,6 +734,14 @@ database over its public TCP proxy to develop against the deployed data, or at a
 local Postgres once that becomes inconvenient.
 
 ## Rules worth knowing
+
+- **One thing, several doors.** A teacher should be able to reach a thing from wherever they
+  already are, not back out and go in through a special path. An assignment opens in one
+  editor (`components/AssignmentEditor.tsx`) from its row in a gradebook's Set up, from its
+  column in the grid, and from the piece of work in the lesson plan; a piece of work opens from
+  the plan's work list, from its line on a day, and from the assignment it made. Where two
+  screens show the same thing, link them, and let a link carry what to open
+  (`/gradebooks/:id/setup?assignment=<id>`, `/classes/:id/plan?work=<id>`, `?date=<day>`).
 
 - **Points are decimals in the database and numbers on the wire.** Percentages are
   ratios of small point totals, not money — they are rounded once, on the way out.

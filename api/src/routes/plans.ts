@@ -46,6 +46,15 @@ const workSchema = z.object({
   uses: z.number(),
 });
 
+const workAssignmentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+  gradebookId: z.string(),
+  gradebookName: z.string(),
+  termName: z.string().nullable(),
+});
+
 const workLineSchema = z.object({
   id: z.string(),
   date: z.string(),
@@ -219,13 +228,31 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  const workWithLines = z.object({ work: workSchema, lines: z.array(workLineSchema) });
+  const workWithLines = z.object({
+    work: workSchema,
+    lines: z.array(workLineSchema),
+    /// The gradebook assignments a gradebook that follows the plan made from this work.
+    assignments: z.array(workAssignmentSchema),
+  });
 
   async function readWork(sectionId: string, workId: string) {
     const [work, lines] = await Promise.all([listWork(sectionId), workLines(sectionId, workId)]);
     const found = work.find((w) => w.id === workId);
     if (!found || !lines) throw notFound("Work");
-    return { work: found, lines };
+    const made = await prisma.assignment.findMany({
+      where: { planKey: `work:${workId}`, gradebook: { sectionId } },
+      select: { id: true, name: true, status: true, gradebook: { select: { id: true, name: true, term: { select: { name: true } } } } },
+      orderBy: { createdAt: "asc" },
+    });
+    const assignments = made.map((a) => ({
+      id: a.id,
+      name: a.name,
+      status: a.status,
+      gradebookId: a.gradebook.id,
+      gradebookName: a.gradebook.name,
+      termName: a.gradebook.term?.name ?? null,
+    }));
+    return { work: found, lines, assignments };
   }
 
   app.get(

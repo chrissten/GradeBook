@@ -529,6 +529,25 @@ table.list tr.clickable {
   cursor: pointer;
 }
 
+/* A word that opens something, in the middle of a line of text. */
+button.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(7, 51, 54, 0.3);
+  text-underline-offset: 3px;
+}
+
+button.linklike:hover {
+  text-decoration-color: currentColor;
+}
+
 .work-line {
   padding: 10px 0;
   border-bottom: 1px solid var(--border);

@@ -553,6 +553,14 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   saved (a failed sync is logged and never fails the save); `load-plan.ts` syncs too.
 - Web: a box on **New gradebook** (ticked for a class that has planned work), and on **Set up** a
   box, an "Update from lesson plan" button, a "Fed by the plan" column and a "from the plan" tag.
+- **Assignment editor** (`components/AssignmentEditor.tsx`; before this there was no way to edit an
+  assignment in the app, only to add one): name, category, points, weight, assigned and due days,
+  description, status, extra credit, handed in, delete (not for a plan-made one). Opens from the
+  Set up list (row or Edit), the grid column (Edit) and `?assignment=<id>`; the lesson plan's work
+  popup lists "In the gradebook" with a link to it, a day line's work title opens the popup, and
+  `/classes/:id/plan?work=<id>` / `?date=<day>` land on a work or a week. API: an assignment's
+  `dueOn` / `assignedOn` can be cleared with null (they could not be before), and it reports
+  `planWorkId`. Verified on the throwaway database and on screen both ways.
 - Also fixed: assignment dates were shown through the browser's timezone, a day early in the
   Americas (stored as midnight UTC); `dayOnly` in `api/calendar.ts` is used everywhere they show.
 - **Verified** on a throwaway Postgres (34 API checks: filling, categories and points, tests and the

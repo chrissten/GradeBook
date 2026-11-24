@@ -125,6 +125,8 @@ export function serializeAssignment(
     copiedFromId: assignment.copiedFromId,
     /// Made by the lesson plan, which owns its name and dates.
     fromPlan: assignment.planKey !== null,
+    /// The piece of plan work behind it, when the plan made it from homework (not a test).
+    planWorkId: assignment.planKey?.startsWith("work:") ? assignment.planKey.slice(5) : null,
     scoreCount: assignment._count?.scores ?? null,
     homeworkCount: assignment._count?.homework ?? null,
   };
