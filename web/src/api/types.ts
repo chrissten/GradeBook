@@ -527,6 +527,9 @@ export interface PlanDay {
   week: number | null;
   /// Why the class does not meet on a lesson day, when it does not.
   noClass: string | null;
+  /// Whether families can see this day's week. A draft week is read by the class's teachers and
+  /// administrators only.
+  published: boolean;
   items: PlanItem[];
 }
 
@@ -542,6 +545,18 @@ export interface PlanWorkLine {
   warnings: string[];
 }
 
+/// A class whose plan has weeks families cannot see yet.
+export interface PlanAwaiting {
+  classId: string;
+  className: string;
+  teachers: string[];
+  draftWeeks: number;
+  /// The Sundays of the first and last draft week.
+  firstWeek: string;
+  lastWeek: string;
+  publishedWeeks: number;
+}
+
 /// What loading a plan file did, or would do.
 export interface PlanImportResult {
   written: boolean;
@@ -553,6 +568,8 @@ export interface PlanImportResult {
   warnings: string[];
   mismatches: string[];
   observations: string[];
+  /// How many of the days are in weeks families can already read.
+  publishedDays: number;
   plannedDays: number | null;
   works: number | null;
 }

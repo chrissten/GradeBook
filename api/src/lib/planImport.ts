@@ -4,10 +4,14 @@ import { badRequest } from "./errors.js";
 import { calendarDays } from "./calendarDb.js";
 import { savePlanDay } from "./planDb.js";
 import { checkPlanFile, type PlanFile, type PlanReport } from "./planFile.js";
+import { publishedWeekStarts } from "./planPublication.js";
+import { weekStart } from "./calendar.js";
 
 export interface ImportResult extends PlanReport {
   /// True when the days were written; false for a preview.
   written: boolean;
+  /// How many of the days are in weeks families can already see: loading changes what they read.
+  publishedDays: number;
   /// After a write: how many days and pieces of work the class has in all.
   plannedDays: number | null;
   works: number | null;
@@ -32,7 +36,11 @@ export async function importPlanFile(
   );
 
   const report = checkPlanFile(file, calendar);
-  if (!write) return { ...report, written: false, plannedDays: null, works: null };
+  const first = report.days[0]?.date;
+  const last = report.days[report.days.length - 1]?.date;
+  const published = first && last ? await publishedWeekStarts(sectionId, first, last) : new Set<string>();
+  const publishedDays = report.days.filter((d) => published.has(weekStart(d.date))).length;
+  if (!write) return { ...report, written: false, publishedDays, plannedDays: null, works: null };
 
   await prisma.$transaction(
     async (tx) => {
@@ -46,5 +54,5 @@ export async function importPlanFile(
     prisma.planDay.count({ where: { sectionId } }),
     prisma.planWork.count({ where: { sectionId } }),
   ]);
-  return { ...report, written: true, plannedDays, works };
+  return { ...report, written: true, publishedDays, plannedDays, works };
 }

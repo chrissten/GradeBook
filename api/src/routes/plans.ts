@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "../lib/prisma.js";
 import { errorSchema, idParam } from "../lib/http.js";
-import { requireSection, requireStaff } from "../lib/access.js";
+import { isStaff, requireSection, requireStaff, sectionIdsForTeacher } from "../lib/access.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { addDays, weekStart } from "../lib/calendar.js";
 import { parseDay, todayIn } from "../lib/attendance.js";
@@ -11,6 +11,13 @@ import { editWork, listWork, loadPlan, savePlanDay, workLines } from "../lib/pla
 import { syncPlanGradebooks } from "../lib/planGradebook.js";
 import { buildPlanFile, parsePlanFile } from "../lib/planFile.js";
 import { importPlanFile } from "../lib/planImport.js";
+import {
+  awaitingPublication,
+  forFamilies,
+  publishedWeekStarts,
+  setPublication,
+  withPublication,
+} from "../lib/planPublication.js";
 import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
@@ -35,6 +42,9 @@ const daySchema = z.object({
   name: z.string().nullable(),
   week: z.number().nullable(),
   noClass: z.string().nullable(),
+  /// Whether families can see this day's week. A draft week is read by the class's teachers and
+  /// administrators only; to a family it comes back with no lines.
+  published: z.boolean(),
   items: z.array(itemSchema),
 });
 
@@ -69,6 +79,8 @@ const importResultSchema = z.object({
   warnings: z.array(z.string()),
   mismatches: z.array(z.string()),
   observations: z.array(z.string()),
+  /// How many of the days are in weeks families can already see, so loading changes what they read.
+  publishedDays: z.number(),
   /// After a write: how many days and pieces of work the class has in all.
   plannedDays: z.number().nullable(),
   works: z.number().nullable(),
@@ -118,6 +130,19 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   }
 
+  /// A plan as its reader may see it: all of it for a class's teachers and administrators, the
+  /// published weeks only for a family.
+  async function readable(
+    caller: Parameters<typeof isStaff>[0],
+    sectionId: string,
+    days: Awaited<ReturnType<typeof loadPlan>>,
+    from: string,
+    to: string,
+  ) {
+    const marked = withPublication(days, await publishedWeekStarts(sectionId, from, to));
+    return isStaff(caller) ? marked : forFamilies(marked);
+  }
+
   app.get(
     "/classes/:id/plan",
     {
@@ -136,7 +161,8 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const { from, to } = request.query;
       checkRange(from, to);
       await requireSection(request.caller, request.params.id);
-      return { days: await loadPlan(request.caller.schoolId, request.params.id, from, to) };
+      const days = await loadPlan(request.caller.schoolId, request.params.id, from, to);
+      return { days: await readable(request.caller, request.params.id, days, from, to) };
     },
   );
 
@@ -162,7 +188,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       // Whole weeks, Sunday to Saturday, so a week is never handed out with days missing.
       const first = weekStart(from);
       const last = addDays(weekStart(to), 6);
-      const [school, days, teachers] = await Promise.all([
+      const [school, loaded, teachers] = await Promise.all([
         prisma.school.findUniqueOrThrow({ where: { id: request.caller.schoolId }, select: { name: true, timezone: true } }),
         loadPlan(request.caller.schoolId, section.id, first, last),
         prisma.sectionTeacher.findMany({
@@ -172,7 +198,14 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
       ]);
 
-      if (planWeeks(days).length === 0) throw badRequest(`Nothing is planned between ${from} and ${to} yet`);
+      const days = await readable(request.caller, section.id, loaded, first, last);
+      if (planWeeks(days).length === 0) {
+        throw badRequest(
+          isStaff(request.caller)
+            ? `Nothing is planned between ${from} and ${to} yet`
+            : `Nothing is published between ${from} and ${to} yet`,
+        );
+      }
       const doc = await planToDocx({
         schoolName: school.name,
         className: section.name,
@@ -209,7 +242,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const { from, to } = request.query;
       checkRange(from, to);
       const section = await requireSection(request.caller, request.params.id);
-      const [days, teachers, year] = await Promise.all([
+      const [loaded, teachers, year] = await Promise.all([
         loadPlan(request.caller.schoolId, section.id, from, to),
         prisma.sectionTeacher.findMany({
           where: { sectionId: section.id },
@@ -221,12 +254,19 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
           select: { name: true },
         }),
       ]);
+      const days = await readable(request.caller, section.id, loaded, from, to);
       const file = buildPlanFile(days, {
         className: section.name,
         teacher: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`).join(", ") || undefined,
         schoolYear: year?.name,
       });
-      if (file.days.length === 0) throw badRequest(`Nothing is planned between ${from} and ${to} yet`);
+      if (file.days.length === 0) {
+        throw badRequest(
+          isStaff(request.caller)
+            ? `Nothing is planned between ${from} and ${to} yet`
+            : `Nothing is published between ${from} and ${to} yet`,
+        );
+      }
 
       return reply
         .header("content-type", "application/json; charset=utf-8")
@@ -270,8 +310,73 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         warnings: result.warnings,
         mismatches: result.mismatches,
         observations: result.observations,
+        publishedDays: result.publishedDays,
         plannedDays: result.plannedDays,
         works: result.works,
+      };
+    },
+  );
+
+  app.post(
+    "/classes/:id/plan/publication",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "Publish weeks of a class's plan to families, or take them back",
+        description:
+          "Every week touching `from` to `to` (at most 60 weeks). A week is a draft until it is published: its teachers and administrators read it, a family does not. Only a week with something planned can be published. Edits to a published week are live. The class's teachers and administrators can publish.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        body: z.object({ from: day, to: day, published: z.boolean() }),
+        response: { 200: z.object({ changed: z.number() }), 400: errorSchema, 403: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const { from, to, published } = request.body;
+      if (to < from) throw badRequest("`to` has to be on or after `from`");
+      parseDay(from);
+      parseDay(to);
+      await requireSection(request.caller, request.params.id, { write: true });
+      return { changed: await setPublication(request.params.id, from, to, published, request.caller.id) };
+    },
+  );
+
+  app.get(
+    "/plans/awaiting",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "Classes whose plan has weeks still to publish",
+        description:
+          "From the current week on: for an administrator every class in the school, for a teacher their own. This is how a proposed plan is found before it goes out to families.",
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: z.object({
+            classes: z.array(
+              z.object({
+                classId: z.string(),
+                className: z.string(),
+                teachers: z.array(z.string()),
+                draftWeeks: z.number(),
+                firstWeek: z.string(),
+                lastWeek: z.string(),
+                publishedWeeks: z.number(),
+              }),
+            ),
+          }),
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      requireStaff(request.caller);
+      const school = await prisma.school.findUniqueOrThrow({
+        where: { id: request.caller.schoolId },
+        select: { timezone: true },
+      });
+      const sectionIds = request.caller.role === "ADMIN" ? null : await sectionIdsForTeacher(request.caller.id);
+      return {
+        classes: await awaitingPublication(request.caller.schoolId, sectionIds, todayIn(school.timezone)),
       };
     },
   );
@@ -310,7 +415,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       await prisma.$transaction((tx) => savePlanDay(tx, request.caller.schoolId, sectionId, date, request.body));
       await syncGradebooks(sectionId);
       const [saved] = await loadPlan(request.caller.schoolId, sectionId, date, date);
-      return saved!;
+      return withPublication([saved!], await publishedWeekStarts(sectionId, date, date))[0]!;
     },
   );
 

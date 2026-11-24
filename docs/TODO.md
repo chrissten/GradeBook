@@ -533,9 +533,39 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 - **Due dates:** should a due line in the plan create or follow a gradebook assignment's due date?
   Today they are separate, so a moved date has to be changed in both places.
 - **Editor conveniences:** copy a day or week, drag to reorder, a template for the weekly rhythm (the
-  Algebra plan is almost mechanical), a live count while typing a problem list, a draft/published
-  state. (The Word export is built, see below; a PDF is Word's "Save as PDF".)
+  Algebra plan is almost mechanical), a live count while typing a problem list. (Draft/published is built, see below.
+  The Word export is built, see below; a PDF is Word's "Save as PDF".)
 - **Several classes at once:** there is no all-classes view of a day yet.
+
+**Publishing a plan (built 2026-11-24, decided by Chris Stehno)**
+- Decisions (his): **families do not see a plan until it is published**; **administrators can see
+  proposed plans before publishing**. Mine, to confirm: publishing is **per week** (a week is what
+  is handed out); **a class's teachers and administrators can both publish**; an edit to a published
+  week is live (no "changed since published" marker); loading a plan file leaves publication as it
+  was.
+- Schema and migration `20261124180000_plan_weeks`: `PlanWeek` (class, the Sunday that starts the
+  week, who and when); a week with no row is a draft. Hand-written; the unrelated dropbox
+  foreign-key difference `prisma migrate diff` reports was left out again.
+- `lib/planPublication.ts` (`weekStartsIn`, `withPublication`, `forFamilies`, `setPublication`,
+  `awaitingPublication`) and `planPublication.test.ts`. `routes/plans.ts`: every day reports
+  `published`; a family reading a draft week gets the calendar and no lines (and no reason for a
+  missing class); its Word and plan-file exports skip drafts (a 400 "Nothing is published" if that
+  is everything); staff export drafts freely. `POST /classes/:id/plan/publication` (`from`, `to`,
+  `published`; at most 60 weeks; only a week with something planned can be published) and
+  `GET /plans/awaiting` (from the current week on).
+- Web: a status row on the plan page (Draft / Published, Publish this week, Publish everything
+  through this week), a "Lesson plans waiting to be published" card on Classes for staff, and a
+  warning in the import preview when days are in published weeks.
+- **Verified:** 5 unit tests and a local run of 34 API checks across an administrator, the class's
+  teacher, a parent and a student (draft hidden, calendar kept, downloads refused, publish and
+  withdraw, edits live, bulk publish, the waiting list), and on screen as an administrator.
+- **Everything is a draft in production today** (nothing has been published), and no family screen
+  exists, so nothing changes for families yet.
+- **Not built:** a family or student screen; a "changed since published" marker; publishing only
+  by an administrator (a setting if wanted); notifying families when a week is published. **Gaps
+  worth knowing:** assignments a gradebook that follows the plan makes from an unpublished plan are
+  governed by that gradebook's own publish switch, not by the plan's, so a published gradebook can
+  show their names and due dates before the plan week is published.
 
 **The plan file, import, and the planning kit (built 2026-11-24, asked for by Chris Stehno)**
 - Asked: a canonical format other teachers' plans can be fed against, export from the site in that
@@ -611,8 +641,9 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
    plan: the plan owns the name and dates, the gradebook owns the grading.
 3. **Do other teachers' plans look like these two?** The format comes from one teacher's two
    classes. A plan from another teacher or subject would test it.
-4. **Should families see a plan as soon as it is saved,** or should a week be published when it is
-   ready?
+4. ~~**Should families see a plan as soon as it is saved?**~~ Answered by Chris Stehno, 2026-11-24:
+   **no, not until it is published** (built, see "Publishing a plan" above), and administrators can see
+   a proposed plan before it is published.
 
 ### Questions to take back to the head of school (calendar)
 

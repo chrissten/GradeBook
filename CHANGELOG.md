@@ -202,11 +202,14 @@ this file follow `docs/TODO.md`; the commit dates in git run a day earlier for s
     the plan's days (asked for by Chris Stehno, a teacher, in conversation on 2026-11-24).
   - [x] A plan file (documented, with a schema), downloadable and importable, and a planning kit
     for working out plans away from the app (Chris Stehno, 2026-11-24).
+  - [x] Draft and published weeks: families do not see a plan until it is published, and
+    administrators can see proposed plans first (decided by Chris Stehno, 2026-11-24).
 - **Not built:** the daily task list itself (each student's lines for a day, merged across
   classes) and a family or student screen to read it. No plan exists yet for the spring
   semester or for weeks 1-6 of Physics and Algebra 2.
 - **Open questions for her and the teachers:** who writes the spring plans; whether the plan or
-  the gradebook owns a due date; whether families see a plan as soon as it is saved. See
+  the gradebook owns a due date. (Decided 2026-11-24: families see a plan only once it is
+  published.) See
   `docs/TODO.md`.
 - Commits `e423b7c`, `7f50f7f`, `fd18432`, `17faf5b`, `18a0d79`, `243dcea`. Docs: README
   "The school calendar" and "Lesson plans".
@@ -242,6 +245,7 @@ or removed.
 | Gradebook filled from the lesson plan (homework and tests, out of 100, per-class category weights) | Asked for by Chris Stehno (teacher) in conversation, not in the wishlist; part of REQ-008's direction | 2026-11-24 | No |
 | Edit a piece of work from the plan's work list, moving its lines to other days | Asked for by Chris Stehno in conversation | 2026-11-24 | No |
 | Lesson plan file: download, import with a preview, offline checker, and a `planning/` kit for working out plans away from the app | Asked for by Chris Stehno in conversation: to feed other teachers' plans against a template and to plan spring without touching the live app | 2026-11-24 | No |
+| Draft and published weeks of a lesson plan; staff list of plans waiting to be published | Decided by Chris Stehno in conversation: families do not see a plan until published; administrators see proposals first | 2026-11-24 | No |
 | Assignment editor (edit name, points, weight, dates, status; reachable from the gradebook list, grid and lesson plan) | Asked for by Chris Stehno in conversation: there was no way to edit an assignment, and screens should link to each other | 2026-11-24 | No |
 | Assignment dates shown a day early in US timezones, fixed | A bug found while checking the plan-fed gradebook | 2026-11-24 | No |
 

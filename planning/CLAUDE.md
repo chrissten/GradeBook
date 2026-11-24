@@ -92,7 +92,9 @@ this in mind:
 
 1. Who writes the spring plans for each class, and by when? Weeks 1-6 of Algebra II and Physics were
    never written; they are to be backfilled (so a plan can be reused next year).
-2. Should a lesson plan be visible to families as soon as it is saved, or published week by week?
+2. ~~Should a lesson plan be visible to families as soon as it is saved?~~ **Decided: no.** A plan is a
+   draft until a week is published; administrators can read proposals before that. (A plan *file* does
+   not carry publication; importing never publishes.)
 3. Do other teachers' plans look like these three? The format comes from one teacher's classes; a plan
    from another subject or teacher is the real test of it.
 4. Quizzes and participation: planned in the plan file, or only in the gradebook?

@@ -316,9 +316,18 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   wrong parity (`2-38 odds`) still counts the odd ones and says so under the line.
 - **Typos are flagged, not hidden.** A number written twice, or one that steps backwards
   (`29, 21, 33` for 31), is shown under the line as "Check the problem list". The list still counts.
-- **Who sees and changes it.** Anyone who can see a class can read its plan through the API (its
-  teachers, administrators, a family with a child in it); only the class's teachers and
-  administrators change it. There is no family or student screen yet.
+- **Who sees and changes it.** A week of a plan is a **draft until it is published**. Drafts are read
+  by the class's teachers and by **administrators** (who can look over a proposed plan before it
+  goes out), and by nobody else; a **published** week is read by anyone with access to the class,
+  including a family with a child in it. A family sees a draft week as its calendar (on campus, at
+  home) with no lines, and its Word and plan-file downloads leave drafts out. Only the class's
+  teachers and administrators change a plan or publish it. The plan page shows each week's state
+  with **Publish this week** / **Unpublish this week** and **Publish everything through this
+  week** (`POST /classes/:id/plan/publication`); an edit to a published week is live; **Classes**
+  lists "Lesson plans waiting to be published" (`GET /plans/awaiting`: every class for an
+  administrator, a teacher's own for a teacher). Loading a plan file does not change which weeks
+  are published, and its preview says how many of the days are in published weeks. There is no
+  family or student screen yet; when there is, it reads only what this rule lets through.
 - `api/src/lib/plans.ts` holds the logic (problem lists, sizes, checking a day) and
   `plans.test.ts` tests it on lines copied from the two plans; `lib/planDb.ts` loads and saves;
   `routes/plans.ts` is the API: `GET /classes/:id/plan?from=&to=`,

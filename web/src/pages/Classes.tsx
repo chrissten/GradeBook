@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import type { Gradebook, SchoolClass, User } from "../api/types";
+import { formatRange } from "../api/calendar";
+import { addDays } from "../api/plans";
+import type { Gradebook, PlanAwaiting, SchoolClass, User } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Dialog, Empty, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
 
@@ -63,6 +65,8 @@ export function Classes() {
           {access.isAdmin && <button onClick={() => setCreating(true)}>New class</button>}
         </div>
       </div>
+
+      <PlansAwaiting />
 
       <div className="alphabet">
         {letters.map((option) => (
@@ -281,5 +285,41 @@ function NewClassDialog({
         </Field>
       </form>
     </Dialog>
+  );
+}
+
+/// Plans with weeks still to publish: an administrator sees every class's (to look over a
+/// proposed plan before it goes to families), a teacher their own. Nothing is shown when there is
+/// nothing to publish.
+function PlansAwaiting() {
+  const { data } = useAsync(() => api<{ classes: PlanAwaiting[] }>("/plans/awaiting"), []);
+  const waiting = data?.classes ?? [];
+  if (waiting.length === 0) return null;
+  return (
+    <div className="card">
+      <h2 style={{ margin: "0 0 4px" }}>Lesson plans waiting to be published</h2>
+      <div className="small muted" style={{ marginBottom: 8 }}>
+        Weeks from now on that teachers and administrators can read and families cannot yet.
+      </div>
+      <table className="list">
+        <tbody>
+          {waiting.map((c) => (
+            <tr key={c.classId}>
+              <td>
+                <strong>{c.className}</strong>
+                {c.teachers.length > 0 && <span className="muted"> · {c.teachers.join(", ")}</span>}
+              </td>
+              <td className="muted">
+                {c.draftWeeks} {c.draftWeeks === 1 ? "week" : "weeks"} ·{" "}
+                {formatRange(addDays(c.firstWeek, 1), addDays(c.lastWeek, 5))}
+              </td>
+              <td className="num">
+                <Link to={`/classes/${c.classId}/plan?date=${addDays(c.firstWeek, 1)}`}>Review the plan →</Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

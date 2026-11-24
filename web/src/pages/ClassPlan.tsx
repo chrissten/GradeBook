@@ -69,7 +69,30 @@ export function ClassPlan() {
   // Monday to Friday: the school week. A weekend never has a plan.
   const days = (plan.data?.days ?? []).filter((d) => d.weekday >= 1 && d.weekday <= 5);
   const week = days.find((d) => d.week)?.week ?? null;
+  // Every day of a week shares its state: families see all of it or none of it.
+  const published = days.some((d) => d.published);
+  const planned = days.some((d) => d.items.length > 0 || d.noClass);
   const workTitles = (work.data?.work ?? []).map((w) => w.title);
+
+  async function publish(on: boolean, through: boolean) {
+    const friday = addDays(start, 5);
+    try {
+      const result = await api<{ changed: number }>(`/classes/${classId}/plan/publication`, {
+        method: "POST",
+        body: { from: through ? addDays(friday, -399) : addDays(start, 1), to: friday, published: on },
+      });
+      toast.show(
+        result.changed === 0
+          ? "Nothing changed."
+          : on
+            ? `Published ${result.changed} ${result.changed === 1 ? "week" : "weeks"} to families.`
+            : `Took ${result.changed} ${result.changed === 1 ? "week" : "weeks"} back from families.`,
+      );
+      plan.refresh();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
 
   const refresh = () => {
     plan.refresh();
@@ -111,6 +134,35 @@ export function ClassPlan() {
           </button>
           <button onClick={() => setExporting(true)}>Download…</button>
         </div>
+      </div>
+
+      <div className="card row spread wrap" style={{ gap: 10, alignItems: "center" }}>
+        <div>
+          <span className={`chip ${published ? "" : "pending"}`}>{published ? "Published to families" : "Draft"}</span>{" "}
+          <span className="small muted">
+            {!planned
+              ? "Nothing is planned this week yet."
+              : published
+                ? "Families can read this week. What you save here is live."
+                : "Teachers and administrators can read this week. Families cannot until it is published."}
+          </span>
+        </div>
+        {planned && (
+          <div className="row wrap" style={{ gap: 6 }}>
+            <button className="secondary small" onClick={() => publish(!published, false)}>
+              {published ? "Unpublish this week" : "Publish this week"}
+            </button>
+            {!published && (
+              <button
+                className="ghost small"
+                title="Publish this week and every earlier week that has a plan"
+                onClick={() => publish(true, true)}
+              >
+                Publish everything through this week
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="plan-days">
@@ -900,6 +952,12 @@ function ImportDialog({
               </>
             )}
           </div>
+          {preview.publishedDays > 0 && (
+            <div className="notice warn" style={{ marginTop: 8 }}>
+              {preview.publishedDays} of these days are in weeks already published, so loading changes what
+              families read.
+            </div>
+          )}
           {list("Cannot be loaded, left out", preview.skipped, preview.skipped.length ? "warn" : undefined)}
           {list("Worth a second look in a problem list", preview.warnings, "warn")}
           {list("Counts that disagree with the document it came from", preview.mismatches, "warn")}

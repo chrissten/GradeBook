@@ -86,6 +86,7 @@ model User {
   notificationAddresses NotificationAddress[]
   participationComments ParticipationComment[]
   planSnippets          PlanSnippet[]
+  planWeeksPublished    PlanWeek[]              @relation("PlanWeekPublisher")
   notesWritten          StudentNote[]           @relation("NoteAuthor")
   noteEvents            StudentNoteEvent[]
   refreshTokens         RefreshToken[]
@@ -428,6 +429,24 @@ model PlanWork {
   @@unique([sectionId, title])
 }
 
+/// A week of a class's plan that families may see. A week with no row here is a draft: read by
+/// the class's teachers and by administrators, who can look over a proposed plan before it goes
+/// out, and by nobody else. Publishing is per week because a week is what is handed out.
+model PlanWeek {
+  id        String        @id @default(uuid())
+  sectionId String
+  section   CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  /// The Sunday the week starts on, as the plan screen counts weeks.
+  weekStart DateTime @db.Date
+
+  publishedAt   DateTime @default(now())
+  publishedById String?
+  publishedBy   User?    @relation("PlanWeekPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@unique([sectionId, weekStart])
+}
+
 /// A sentence a teacher keeps to add to an item without retyping it ("Check your answers and
 /// make corrections. Contact your teacher if you still need help."). Copied into the item,
 /// not linked, so changing the snippet later changes nothing already planned.
@@ -469,6 +488,7 @@ model CourseSection {
   resources   ClassResource[]
   planDays    PlanDay[]
   planWork    PlanWork[]
+  planWeeks   PlanWeek[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
