@@ -255,7 +255,8 @@ export interface Notification {
     | "EXCUSE_DECIDED"
     | "MARK_ALERT"
     | "SPECIAL_MARKS_DIGEST"
-    | "WEEKLY_PROGRESS";
+    | "WEEKLY_PROGRESS"
+    | "PLAN_CHANGED";
   title: string;
   body: string;
   link: string | null;
@@ -271,6 +272,7 @@ export interface NotificationPreferences {
   markAlerts: boolean;
   weeklyReport: boolean;
   followUpDigest: boolean;
+  planAlerts: boolean;
 }
 
 export interface ImportMark {
@@ -558,6 +560,25 @@ export interface FamilyPlanClass {
 export interface FamilyPlanResponse {
   student: Student;
   classes: FamilyPlanClass[];
+}
+
+/// One thing a child has to do, from a lesson plan: homework on the day it is checked or handed in
+/// (with the day it was set), a test, reading, writing, preparing or reviewing on its own day.
+export interface TodoItem {
+  date: string;
+  classId: string;
+  className: string;
+  kind: PlanItemKind;
+  title: string;
+  detail: string | null;
+  count: number | null;
+  assignedOn: string | null;
+  /// From a week families cannot see yet: shown only to someone who also teaches the class.
+  draft: boolean;
+}
+
+export interface FamilyTodoResponse {
+  children: { student: Student; items: TodoItem[] }[];
 }
 
 /// A class whose plan has weeks families cannot see yet.

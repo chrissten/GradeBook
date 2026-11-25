@@ -3,6 +3,7 @@ import { api, download } from "../api/client";
 import type { FamilyClass, FamilyStudent } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Empty, Spinner, percent, useAsync } from "../components/common";
+import { PlanNotices } from "../components/PlanNotices";
 
 /// The family side, which two of the four layers share: a parent sees their
 /// children, a student sees themselves. Both see only classes whose teacher has
@@ -35,11 +36,16 @@ export function FamilyHome() {
           </h1>
         </div>
         <div className="row wrap">
+          <Link className="btn secondary" to="/family/todo">
+            To do
+          </Link>
           <Link className="btn secondary" to="/family/plan">
             Lesson plans
           </Link>
         </div>
       </div>
+
+      <PlanNotices />
 
       {students.length === 0 && (
         <div className="card">

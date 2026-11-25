@@ -11,6 +11,7 @@ import { editWork, listWork, loadPlan, savePlanDay, workLines } from "../lib/pla
 import { syncPlanGradebooks } from "../lib/planGradebook.js";
 import { buildPlanFile, parsePlanFile } from "../lib/planFile.js";
 import { importPlanFile } from "../lib/planImport.js";
+import { recordPublished, runPlanChangeNotices, trackPlanChanges } from "../lib/planAlerts.js";
 import {
   awaitingPublication,
   forFamilies,
@@ -299,7 +300,11 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const parsed = parsePlanFile(request.body.file);
       if (!parsed.file) throw badRequest(`That is not a lesson plan file. ${parsed.errors.join("; ")}`);
 
-      const result = await importPlanFile(request.caller.schoolId, sectionId, parsed.file, request.body.write);
+      const result = request.body.write
+        ? await trackPlanChanges(request.log, sectionId, () =>
+            importPlanFile(request.caller.schoolId, sectionId, parsed.file!, true),
+          )
+        : await importPlanFile(request.caller.schoolId, sectionId, parsed.file, false);
       if (result.written) await syncGradebooks(sectionId);
       return {
         written: result.written,
@@ -338,10 +343,39 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       parseDay(from);
       parseDay(to);
       await requireSection(request.caller, request.params.id, { write: true });
+      const before = await publishedWeekStarts(request.params.id, from, to);
       const changed = await setPublication(request.params.id, from, to, published, request.caller.id);
+      // Families are told about weeks that were not readable and now are; withdrawing says nothing.
+      if (published) {
+        const after = await publishedWeekStarts(request.params.id, from, to);
+        await recordPublished(request.params.id, [...after].filter((w) => !before.has(w)).sort());
+      }
       // Assignments the plan made follow the plan's publication: out when their week is, held back when it is not.
       await syncGradebooks(request.params.id);
       return { changed };
+    },
+  );
+
+  app.post(
+    "/classes/:id/plan/notify",
+    {
+      schema: {
+        tags: ["plans"],
+        summary: "Tell families about this class's plan changes now, without waiting for the quiet period",
+        description:
+          "Publishing a week or editing a published one records the change; a sweep tells each family and student once the class has been quiet for ten minutes, so a dozen saves are one message. This sends whatever is waiting for this class straight away. The class's teachers and administrators.",
+        security: [{ bearerAuth: [] }],
+        params: idParam,
+        response: {
+          200: z.object({ classes: z.number(), notificationsCreated: z.number(), emailsSent: z.number() }),
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      await requireSection(request.caller, request.params.id, { write: true });
+      return runPlanChangeNotices(request.log, { sectionId: request.params.id, quietMinutes: 0 });
     },
   );
 
@@ -416,7 +450,9 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const { id: sectionId, date } = request.params;
       parseDay(date);
       await requireSection(request.caller, sectionId, { write: true });
-      await prisma.$transaction((tx) => savePlanDay(tx, request.caller.schoolId, sectionId, date, request.body));
+      await trackPlanChanges(request.log, sectionId, () =>
+        prisma.$transaction((tx) => savePlanDay(tx, request.caller.schoolId, sectionId, date, request.body)),
+      );
       await syncGradebooks(sectionId);
       const [saved] = await loadPlan(request.caller.schoolId, sectionId, date, date);
       return withPublication([saved!], await publishedWeekStarts(sectionId, date, date))[0]!;
@@ -521,7 +557,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireSection(request.caller, sectionId, { write: true });
       const found = await prisma.planWork.findFirst({ where: { id: workId, sectionId } });
       if (!found) throw notFound("Work");
-      await editWork(request.caller.schoolId, sectionId, workId, request.body);
+      await trackPlanChanges(request.log, sectionId, () => editWork(request.caller.schoolId, sectionId, workId, request.body));
       await syncGradebooks(sectionId);
       return readWork(sectionId, workId);
     },

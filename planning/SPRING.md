@@ -137,6 +137,11 @@ Knowing this changes how you draft:
   100 (one with "final" in its name goes in the Semester Final category). So **give every piece of work a
   `CHECK` or a `DUE`**: without one it has no due day. A plan-made assignment is also held back from families
   until the plan week that first shows it is published.
+- **Families are told when it changes.** Once a week is published, an edit to it (or publishing the next
+  week) sends each family and student one notice, ten minutes after the last save, so a lot of small
+  edits to a published week are one message. Finish a week while it is still a draft. Families also get
+  a **To do** list built from the published plans: homework appears on the day it is checked or handed
+  in, so give every piece of work a `CHECK` or `DUE`.
 - **A teacher who is also a parent** sees every draft in classes they teach and, in any other class where
   they only have a child, the parent view (published only). A student sees only their own classes, never a
   sibling's.

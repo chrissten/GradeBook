@@ -11,6 +11,7 @@ import { addDays } from "../lib/calendar.js";
 import { parseDay } from "../lib/attendance.js";
 import { loadPlan } from "../lib/planDb.js";
 import { forFamilies, publishedWeekStarts, withPublication } from "../lib/planPublication.js";
+import { classTodo } from "../lib/planTodo.js";
 import { planDaySchema } from "./plans.js";
 
 /// What a parent or a student sees. Everything here is read-only and filtered
@@ -199,6 +200,87 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
       return { student: serializeStudent(student), classes };
+    },
+  );
+
+  app.get(
+    "/family/todo",
+    {
+      schema: {
+        tags: ["family"],
+        summary: "What each child has to do, across all their classes, from `from` to `to`",
+        description:
+          "One list per child this account may see (a parent: their own children; a student: only themselves), drawn from the published lesson plans. Homework appears on the day it is checked or handed in, with the day it was assigned; work that is never checked appears on the day it is assigned; tests and the reading, writing, preparing and reviewing a teacher lists appear on their own days. A draft week contributes nothing, except in a class the caller also teaches (a teacher who is a parent there), where it is included and marked `draft`. At most 31 days.",
+        security: [{ bearerAuth: [] }],
+        querystring: z.object({
+          from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        }),
+        response: {
+          200: z.object({
+            children: z.array(
+              z.object({
+                student: studentSchema,
+                items: z.array(
+                  z.object({
+                    date: z.string(),
+                    classId: z.string(),
+                    className: z.string(),
+                    kind: z.enum(["TOPIC", "ACTIVITY", "TEST", "READ", "REVIEW", "WRITE", "PREPARE", "WORK", "CHECK", "DUE", "NOTE"]),
+                    title: z.string(),
+                    detail: z.string().nullable(),
+                    count: z.number().nullable(),
+                    assignedOn: z.string().nullable(),
+                    draft: z.boolean(),
+                  }),
+                ),
+              }),
+            ),
+          }),
+          400: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const studentIds = await studentIdsForFamily(request.caller);
+      if (studentIds.length === 0) throw forbidden("No students are linked to this account");
+      const { from, to } = request.query;
+      parseDay(from);
+      parseDay(to);
+      if (to < from) throw badRequest("`to` has to be on or after `from`");
+      if (addDays(from, 31) < to) throw badRequest("Ask for at most a month at a time");
+
+      const students = await prisma.student.findMany({
+        where: { id: { in: studentIds }, schoolId: request.caller.schoolId },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      });
+      const children = [];
+      for (const student of students) {
+        const sections = await prisma.courseSection.findMany({
+          where: {
+            schoolId: request.caller.schoolId,
+            isActive: true,
+            enrollments: { some: { studentId: student.id, droppedOn: null } },
+          },
+          include: { teachers: true },
+          orderBy: { name: "asc" },
+        });
+        const items = [];
+        for (const section of sections) {
+          items.push(
+            ...(await classTodo(
+              request.caller.schoolId,
+              { classId: section.id, className: section.name, canSeeDrafts: worksOnSection(request.caller, section) },
+              from,
+              to,
+            )),
+          );
+        }
+        items.sort((a, b) => a.date.localeCompare(b.date) || a.className.localeCompare(b.className));
+        children.push({ student: serializeStudent(student), items });
+      }
+      return { children };
     },
   );
 

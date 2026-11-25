@@ -29,6 +29,7 @@ import { Settings } from "./pages/Settings";
 import { People } from "./pages/People";
 import { FamilyHome } from "./pages/FamilyHome";
 import { FamilyPlan } from "./pages/FamilyPlan";
+import { FamilyTodo } from "./pages/FamilyTodo";
 import { FamilyClassDetail } from "./pages/FamilyClassDetail";
 
 export function App() {
@@ -91,6 +92,7 @@ export function App() {
             view too, on its own path so their staff home stays where it was. */}
         {isStaff && hasChildren && <Route path="/children" element={<FamilyHome />} />}
         {hasChildren && <Route path="/family/plan" element={<FamilyPlan />} />}
+        {hasChildren && <Route path="/family/todo" element={<FamilyTodo />} />}
         {hasChildren && (
           <Route
             path="/students/:studentId/gradebooks/:gradebookId"

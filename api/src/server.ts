@@ -3,6 +3,7 @@ import { buildApp } from "./app.js";
 import { env } from "./env.js";
 import { runPendingSweep } from "./lib/pending.js";
 import { runFollowUpDigest, runWeeklyReports } from "./lib/alerts.js";
+import { runPlanChangeNotices } from "./lib/planAlerts.js";
 import { prisma } from "./lib/prisma.js";
 import { seedDemoSchool } from "./lib/demoSeed.js";
 
@@ -39,6 +40,12 @@ if (env.ENABLE_SCHEDULER) {
     );
     runWeeklyReports(app.log).catch((error) =>
       app.log.error({ err: error }, "weekly reports failed"),
+    );
+  });
+  // Plan changes are announced once a class has been quiet for a few minutes, so this runs often.
+  cron.schedule("*/5 * * * *", () => {
+    runPlanChangeNotices(app.log).catch((error) =>
+      app.log.error({ err: error }, "plan change notices failed"),
     );
   });
   app.log.info("pending digest scheduler enabled");

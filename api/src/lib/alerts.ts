@@ -30,7 +30,7 @@ export const WEEKLY_REPORT_SLOT = { weekday: 5, hour: 16 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-async function emailAndRecord(
+export async function emailAndRecord(
   log: FastifyBaseLogger,
   options: {
     notificationIds: string[];

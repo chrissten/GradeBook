@@ -21,6 +21,7 @@ const notificationSchema = z.object({
     "MARK_ALERT",
     "SPECIAL_MARKS_DIGEST",
     "WEEKLY_PROGRESS",
+    "PLAN_CHANGED",
   ]),
   title: z.string(),
   body: z.string(),
@@ -37,6 +38,7 @@ const preferenceSchema = z.object({
   markAlerts: z.boolean(),
   weeklyReport: z.boolean(),
   followUpDigest: z.boolean(),
+  planAlerts: z.boolean(),
 });
 
 export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -138,6 +140,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
         markAlerts: prefs.markAlerts,
         weeklyReport: prefs.weeklyReport,
         followUpDigest: prefs.followUpDigest,
+        planAlerts: prefs.planAlerts,
       };
     },
   );
@@ -157,6 +160,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
           markAlerts: z.boolean().optional(),
           weeklyReport: z.boolean().optional(),
           followUpDigest: z.boolean().optional(),
+          planAlerts: z.boolean().optional(),
         }),
         response: { 200: preferenceSchema },
       },
@@ -175,6 +179,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
         markAlerts: prefs.markAlerts,
         weeklyReport: prefs.weeklyReport,
         followUpDigest: prefs.followUpDigest,
+        planAlerts: prefs.planAlerts,
       };
     },
   );

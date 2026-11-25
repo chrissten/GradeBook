@@ -567,9 +567,35 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   (no sibling or other family's child readable by any of them; drafts hidden from families and from a
   teacher-parent outside her own class; publish and withdraw move the assignments in the list, class
   page and grid together), and on screen as the student, the parent and the teacher-parent.
-- **Not built:** a per-student merged "to do today" list across classes (the screen is per day, grouped
-  by class); notifying a family when a week is published; the family plan in the phone app; showing
-  families the gradebook assignment behind a line.
+- **Not built:** the family plan in the phone app; showing families the gradebook assignment behind a line.
+  (The merged to-do list and the notification on a change were asked for next and are built: see
+  "Telling families, and the to-do list" below.)
+
+**Telling families, and the to-do list (built 2026-11-24, asked for by Chris Stehno)**
+- Asked: "families and students should get a notification when a lesson plan is changed; todo list
+  should be per family (parent view) or per student (students only care about their own work)."
+- **Notification:** `PlanChange` (migration `20261125000000_plan_changes`) records each published day a save
+  altered (a fingerprint of the day's lines before and after, so a save that changes nothing records
+  nothing) and each week newly published. `runPlanChangeNotices` (`lib/planAlerts.ts`, every five minutes)
+  sends one notice per person per class once the class has been quiet **ten minutes**: in-app
+  (`PLAN_CHANGED`) and by email like the other notifications. Dropped before sending: a week withdrawn
+  since, edits inside a week being announced as new. Never sent to administrators or the class's own
+  teachers. Preference `planAlerts` (default on). `POST /classes/:id/plan/notify` skips the wait. The pure
+  rules are in `lib/planNotice.ts`.
+- **To do:** `GET /family/todo?from=&to=` (`lib/planTodo.ts`) and `pages/FamilyTodo.tsx` (`/family/todo`).
+  One list per child the account may see. Homework on the day it is checked or handed in (with the day it
+  was set, shown only when that week is published); never-checked work on its assigned day; tests and
+  READ/WRITE/PREPARE/REVIEW lines on their own days. Drafts only for a teacher who teaches that class.
+- **Web:** `components/PlanNotices.tsx` ("What changed", with Dismiss and Mark all read) on the family home,
+  To do and Lesson plans screens; a Settings checkbox for parents and students.
+- **Verified:** 10 new unit tests; a local run of 36 API checks (draft edits silent; publish announced to
+  parent and student but not admin or teacher; a teacher-parent told only about the class she does not
+  teach; two edits one notice; no-op save silent; withdraw-before-sent silent; opt-out honoured; to-do lists
+  per child, a student's own, drafts marked only for the teaching teacher-parent); the ten-minute wait
+  checked against the sweep itself; and on screen as a parent and a student. Email goes out through the same
+  path as the other notifications, which is off in a local run, so no real mail was sent.
+- **Not built:** saying *what* changed in a day (the notice names the days, not the lines); marking an item
+  done; a digest option instead of per-change notices; push notifications on the phone.
 
 **Publishing a plan (built 2026-11-24, decided by Chris Stehno)**
 - Decisions (his): **families do not see a plan until it is published**; **administrators can see
@@ -596,7 +622,7 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 - **Everything is a draft in production today** (nothing has been published), and no family screen
   exists, so nothing changes for families yet.
 - **Not built:** a "changed since published" marker; publishing only
-  by an administrator (a setting if wanted); notifying families when a week is published. **Gaps
+  by an administrator (a setting if wanted). **Gaps
   worth knowing:** assignments a gradebook that follows the plan makes from an unpublished plan are
   governed by that gradebook's own publish switch, not by the plan's, so a published gradebook can
   show their names and due dates before the plan week is published.

@@ -447,6 +447,30 @@ model PlanWeek {
   @@unique([sectionId, weekStart])
 }
 
+enum PlanChangeKind {
+  /// A week was published: families can read it for the first time.
+  PUBLISHED
+  /// A day of an already-published week was edited.
+  CHANGED
+}
+
+/// A change to what families can read of a class's plan, waiting to be told about. Edits come
+/// in bursts (a teacher fixing a week saves a dozen times), so each is only recorded here, and a
+/// sweep sends one notice per family once the class has been quiet for a few minutes.
+model PlanChange {
+  id        String         @id @default(uuid())
+  sectionId String
+  section   CourseSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  kind      PlanChangeKind
+  /// The lesson day that changed; for PUBLISHED, the Sunday the week starts on.
+  date      DateTime       @db.Date
+  changedAt DateTime       @default(now())
+  /// Set once families have been told (or it was found there was nobody, or nothing, to tell).
+  notifiedAt DateTime?
+
+  @@index([notifiedAt, sectionId])
+}
+
 /// A sentence a teacher keeps to add to an item without retyping it ("Check your answers and
 /// make corrections. Contact your teacher if you still need help."). Copied into the item,
 /// not linked, so changing the snippet later changes nothing already planned.
@@ -489,6 +513,7 @@ model CourseSection {
   planDays    PlanDay[]
   planWork    PlanWork[]
   planWeeks   PlanWeek[]
+  planChanges PlanChange[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1046,6 +1071,8 @@ enum NotificationType {
   SPECIAL_MARKS_DIGEST
   /// A parent's weekly summary of their child's classes.
   WEEKLY_PROGRESS
+  /// A family told that a class's lesson plan was published or changed.
+  PLAN_CHANGED
 }
 
 enum DigestFrequency {
@@ -1117,6 +1144,8 @@ model NotificationPreference {
   markAlerts     Boolean @default(true)
   /// Parents: send me the weekly progress report.
   weeklyReport   Boolean @default(true)
+  /// Parents and students: tell me when a class's lesson plan is published or changed.
+  planAlerts     Boolean @default(true)
   /// Teachers: the Monday and Wednesday list of outstanding special marks.
   followUpDigest Boolean @default(true)
 

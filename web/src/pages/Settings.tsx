@@ -20,7 +20,7 @@ export function Settings() {
   const toast = useToast();
   const isAdmin = user?.role === "ADMIN";
   const isStaff = isAdmin || user?.role === "TEACHER";
-  const { hasChildren } = accessFor(user);
+  const { hasChildren, isStudent } = accessFor(user);
   const [adding, setAdding] = useState(false);
   const [addingTerm, setAddingTerm] = useState(false);
   // The result of a "send me one now" click. It stays on the card until the next
@@ -209,25 +209,42 @@ export function Settings() {
 
       {hasChildren && (
         <div className="card">
-          <h2>About your children</h2>
-          <p className="small muted">What the school tells you about your child&rsquo;s work.</p>
+          <h2>{isStudent ? "About your classes" : "About your children"}</h2>
+          <p className="small muted">
+            {isStudent
+              ? "What the school tells you about your classes."
+              : "What the school tells you about your child’s work."}
+          </p>
+          {!isStudent && (
+            <>
+              <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  checked={data.prefs.markAlerts}
+                  onChange={(e) => savePrefs({ markAlerts: e.target.checked })}
+                />
+                Tell me when a mark is entered as missing work, a make-up, incomplete, or a redo
+              </label>
+              <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  checked={data.prefs.weeklyReport}
+                  onChange={(e) => savePrefs({ weeklyReport: e.target.checked })}
+                />
+                Send me the weekly progress report
+              </label>
+            </>
+          )}
           <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
             <input
               type="checkbox"
               style={{ width: "auto" }}
-              checked={data.prefs.markAlerts}
-              onChange={(e) => savePrefs({ markAlerts: e.target.checked })}
+              checked={data.prefs.planAlerts}
+              onChange={(e) => savePrefs({ planAlerts: e.target.checked })}
             />
-            Tell me when a mark is entered as missing work, a make-up, incomplete, or a redo
-          </label>
-          <label className="row small" style={{ gap: 8, marginBottom: 8 }}>
-            <input
-              type="checkbox"
-              style={{ width: "auto" }}
-              checked={data.prefs.weeklyReport}
-              onChange={(e) => savePrefs({ weeklyReport: e.target.checked })}
-            />
-            Send me the weekly progress report
+            Tell me when a lesson plan is published or changed
           </label>
           <label className="row small" style={{ gap: 8 }}>
             <input

@@ -7,6 +7,7 @@ import type { FamilyPlanClass, FamilyPlanResponse, PlanItem, Student } from "../
 import { useAccess } from "../auth/roles";
 import { Empty, Spinner, useAsync } from "../components/common";
 import { isLessonDay, typeChip } from "../components/DayTypeChip";
+import { PlanNotices } from "../components/PlanNotices";
 
 /// What each of a child's classes is doing, a week at a time: the lesson plan, day by day, with
 /// the work to do at home and what is checked or handed in on campus.
@@ -76,6 +77,8 @@ export function FamilyPlan() {
         </div>
       </div>
 
+      <PlanNotices />
+
       {students.length > 1 && (
         <div className="row wrap" role="group" aria-label="Which child">
           {students.map((s) => (
@@ -121,7 +124,7 @@ export function FamilyPlan() {
       )}
 
       <div className="small muted">
-        Plans appear here once a teacher publishes them.{" "}
+        Plans appear here once a teacher publishes them. <Link to="/family/todo">What to do, by day</Link> ·{" "}
         <Link to="/">Back to {access.isStudent ? "your classes" : "grades"}</Link>
       </div>
     </div>

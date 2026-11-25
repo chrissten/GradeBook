@@ -338,6 +338,13 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   teacher in a class **they teach**, see every draft there (marked "Draft — families cannot see
   this yet"); in any other class a teacher who is also a parent gets the parent view, drafts
   hidden, like any other parent (`worksOnSection` in `access.ts`). `?date=` opens a week.
+- **To do.** A **To do** tab for parents and students lists what each child has to do, across all their
+  classes, day by day (`GET /family/todo?from=&to=`, at most a month): a parent gets a list for each of
+  their children, a student only their own. It is drawn from published plans only. Homework is listed on
+  the day it is checked or handed in, with the day it was set; work that is never checked is listed on
+  the day it is assigned; tests, and the reading, writing, preparing and reviewing a teacher lists for a
+  day, are on their own days. Class topics and activities are not (they live on the plan). It does not
+  track what a student has finished.
 - **Plan-made assignments follow the plan's publication.** An assignment a gradebook made from the
   plan is held back from families (`Assignment.hiddenByPlan`) until the plan week that first shows
   it (its assigned day, or its due day if earlier) is published, so a published gradebook never shows
@@ -460,6 +467,16 @@ The scheduler (`ENABLE_SCHEDULER=true`) checks the school's clock every hour.
 - **Teacher follow-up list.** Monday and Wednesday at 12:00 school time, every
   MWP, MWA, MUR, INC and REDO in the teacher's own classes, so Tuesday and Thursday can
   go on collecting it. A teacher can switch it off in Settings.
+- **Lesson plan published or changed.** A parent or a student is told when a week of a class's plan
+  is published, or when a day of an already-published week is edited: one notice per person per
+  class (an email covering all their classes), naming the class and the days. Saving a plan only
+  *records* the change (`PlanChange`); a sweep every five minutes sends it once the class has been
+  quiet for **ten minutes**, so a dozen saves are one message. Nothing is said about a draft week, a
+  week withdrawn before anyone was told, or a save that changed nothing; teachers and administrators
+  are never told (they read the live plan). A teacher who is also a parent is told about the classes
+  they do not teach. In the app it shows as **What changed** on the family home, To do and Lesson plans
+  screens. Switch it off in Settings ("Tell me when a lesson plan is published or changed").
+  `POST /classes/:id/plan/notify` sends whatever is waiting for a class straight away.
 - The times are constants in `api/src/lib/alerts.ts` (`FOLLOW_UP_SLOTS`,
   `WEEKLY_REPORT_SLOT`). To check a message without waiting:
   `POST /notifications/send-follow-up-digest` (your own) and
