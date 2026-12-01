@@ -207,13 +207,14 @@ model Student {
   birthDate     DateTime?
   isActive      Boolean   @default(true)
 
-  login          User?           @relation("StudentLogin")
+  login          User?               @relation("StudentLogin")
   guardians      Guardianship[]
   notes          StudentNote[]
   enrollments    Enrollment[]
   scores         Score[]
   excuseRequests ExcuseRequest[]
   finalGrades    FinalGrade[]
+  homework       DropboxSubmission[]
 
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
@@ -422,11 +423,17 @@ model PlanWork {
   /// "Chapter 4 Energy Calculation Set 3, pg. 106". Unique within the class.
   title String
 
+  /// This piece of work's ID, such as "2627_Alg2_5.1_Exercises": the one name the plan, the
+  /// gradebook, the homework dropbox and the folders of scans share. Made when the work first
+  /// appears and kept when the title changes. Unique within the class.
+  code String?
+
   items PlanItem[]
 
   createdAt DateTime @default(now())
 
   @@unique([sectionId, title])
+  @@unique([sectionId, code])
 }
 
 /// A week of a class's plan that families may see. A week with no row here is a draft: read by
@@ -458,13 +465,13 @@ enum PlanChangeKind {
 /// in bursts (a teacher fixing a week saves a dozen times), so each is only recorded here, and a
 /// sweep sends one notice per family once the class has been quiet for a few minutes.
 model PlanChange {
-  id        String         @id @default(uuid())
-  sectionId String
-  section   CourseSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  kind      PlanChangeKind
+  id         String         @id @default(uuid())
+  sectionId  String
+  section    CourseSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  kind       PlanChangeKind
   /// The lesson day that changed; for PUBLISHED, the Sunday the week starts on.
-  date      DateTime       @db.Date
-  changedAt DateTime       @default(now())
+  date       DateTime       @db.Date
+  changedAt  DateTime       @default(now())
   /// Set once families have been told (or it was found there was nobody, or nothing, to tell).
   notifiedAt DateTime?
 
@@ -496,6 +503,10 @@ model CourseSection {
   room       String?
   gradeLevel String?
   isActive   Boolean @default(true)
+
+  /// The class part of its assignment IDs ("Alg2" in 2627_Alg2_5.1_Exercises). Worked out from the
+  /// name the first time one is needed, and the teacher's to change. See lib/assignmentCode.ts.
+  idCode String?
 
   /// Offered in the public homework dropbox. Off until an administrator turns it
   /// on, so the dropbox only ever lists the classes that really take work that way.
@@ -780,6 +791,10 @@ model Assignment {
   /// owns its name and dates and keeps it up to date. Null on everything typed by hand.
   planKey String?
 
+  /// The assignment's ID: the plan's, for work the plan made; made from its name otherwise. Kept
+  /// when the name changes, because files are already filed under it. Unique within a gradebook.
+  code String?
+
   /// True while the lesson-plan week that first shows this assignment is still a draft, so a
   /// family cannot see it before the plan it came from is published. Kept by the plan sync and
   /// only ever set on an assignment the plan made. See lib/visibility.ts.
@@ -799,6 +814,7 @@ model Assignment {
   updatedAt DateTime @updatedAt
 
   @@unique([gradebookId, planKey])
+  @@unique([gradebookId, code])
   @@index([gradebookId, dueOn])
   @@index([categoryId])
   @@index([pendingSince])
@@ -1194,7 +1210,17 @@ model DropboxSubmission {
   assignmentId        String?
   gradebookAssignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
 
+  /// The assignment's ID as it was when the work was handed in, so the work stays findable by it
+  /// even if the assignment is later deleted or renamed.
+  assignmentCode String?
+
+  /// What the student typed. The page is public, so it carries no roster; whether the typed name
+  /// is a child in the class is worked out here, afterwards.
   studentName String
+  /// The child in the class whose name the typed one matched exactly (ignoring case and spacing),
+  /// or null when it matched nobody, or more than one.
+  studentId   String?
+  student     Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
   assignment  String?
   note        String?
   files       Json
@@ -1210,6 +1236,8 @@ model DropboxSubmission {
   @@index([classId, createdAt])
   @@index([sectionId, createdAt])
   @@index([assignmentId])
+  @@index([sectionId, assignmentCode])
+  @@index([studentId])
 }
 
 enum ResourceKind {

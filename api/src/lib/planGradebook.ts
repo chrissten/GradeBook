@@ -3,6 +3,8 @@ import { prisma } from "./prisma.js";
 import { formatDay, parseDay } from "./attendance.js";
 import { weekStart } from "./calendar.js";
 import { listWork } from "./planDb.js";
+import { uniqueCode } from "./assignmentCode.js";
+import { fillAssignmentCodes } from "./assignmentCodeDb.js";
 
 /* The lesson plan feeding the gradebook.
 
@@ -19,6 +21,8 @@ import { listWork } from "./planDb.js";
 export const HOMEWORK_POINTS = 100;
 
 export interface GradeItem {
+  /// The assignment ID of a piece of homework (tests get theirs from the gradebook, by name).
+  code?: string | null;
   /// "work:<id>" for a piece of homework, "test:<name>" for a test. Stable when a day moves.
   key: string;
   name: string;
@@ -34,6 +38,7 @@ export interface GradeItem {
 export interface PlanWorkInput {
   id: string;
   title: string;
+  code?: string | null;
   assignedOn: string | null;
   dueOn: string | null;
 }
@@ -58,6 +63,7 @@ export function gradeItems(input: { work: PlanWorkInput[]; tests: PlanTestInput[
     if (!work.assignedOn && !work.dueOn) continue;
     items.push({
       key: `work:${work.id}`,
+      code: work.code ?? null,
       name: work.title,
       assignedOn: work.assignedOn,
       dueOn: work.dueOn,
@@ -96,6 +102,7 @@ export interface ExistingAssignment {
   id: string;
   planKey: string;
   name: string;
+  code?: string | null;
   assignedOn: string | null;
   dueOn: string | null;
   hidden: boolean;
@@ -104,7 +111,7 @@ export interface ExistingAssignment {
 
 export interface Reconciled {
   create: GradeItem[];
-  update: { id: string; name: string; assignedOn: string | null; dueOn: string | null; hidden: boolean }[];
+  update: { id: string; name: string; code: string | null; assignedOn: string | null; dueOn: string | null; hidden: boolean }[];
   /// Gone from the plan with nothing marked: deleted.
   remove: string[];
   /// Gone from the plan but marked: kept as an ordinary assignment, so no mark is lost.
@@ -123,6 +130,8 @@ export function reconcile(desired: GradeItem[], existing: ExistingAssignment[]):
       result.create.push(item);
     } else if (
       found.name !== item.name ||
+      // A work's ID follows the plan; a test has none from the plan, and keeps whatever it has.
+      (item.code != null && found.code !== item.code) ||
       found.assignedOn !== item.assignedOn ||
       found.dueOn !== item.dueOn ||
       found.hidden !== (item.hidden ?? false)
@@ -130,6 +139,7 @@ export function reconcile(desired: GradeItem[], existing: ExistingAssignment[]):
       result.update.push({
         id: found.id,
         name: item.name,
+        code: item.code ?? found.code ?? null,
         assignedOn: item.assignedOn,
         dueOn: item.dueOn,
         hidden: item.hidden ?? false,
@@ -195,7 +205,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
   );
   const everything = withHidden(
     gradeItems({
-      work: work.map((w) => ({ id: w.id, title: w.title, assignedOn: w.assignedOn, dueOn: w.dueOn })),
+      work: work.map((w) => ({ id: w.id, title: w.title, code: w.code, assignedOn: w.assignedOn, dueOn: w.dueOn })),
       tests: testLines.map((t) => ({ date: formatDay(t.day.date), text: t.text })),
     }),
     published,
@@ -215,6 +225,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
         id: true,
         planKey: true,
         name: true,
+        code: true,
         assignedOn: true,
         dueOn: true,
         hiddenByPlan: true,
@@ -227,6 +238,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
         id: e.id,
         planKey: e.planKey!,
         name: e.name,
+        code: e.code,
         assignedOn: e.assignedOn ? formatDay(e.assignedOn) : null,
         dueOn: e.dueOn ? formatDay(e.dueOn) : null,
         hidden: e.hiddenByPlan,
@@ -234,12 +246,26 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
       })),
     );
 
+    // An ID is unique in a gradebook, so one the plan wants that something else already holds (an
+    // assignment typed by hand, say) is told apart rather than failing the whole sync.
+    const held = new Map(
+      (await prisma.assignment.findMany({ where: { gradebookId: book.id }, select: { id: true, code: true } })).map((a) => [a.id, a.code]),
+    );
+    const safeCode = (code: string | null | undefined, ownId?: string) => {
+      if (!code) return null;
+      const others = new Set([...held].filter(([id, c]) => id !== ownId && c).map(([, c]) => c!));
+      const chosen = uniqueCode(code, others);
+      held.set(ownId ?? `new:${chosen}`, chosen);
+      return chosen;
+    };
+
     await prisma.$transaction(async (tx) => {
       let position = await tx.assignment.count({ where: { gradebookId: book.id } });
       for (const item of change.create) {
         await tx.assignment.create({
           data: {
             gradebookId: book.id,
+            code: safeCode(item.code),
             categoryId: book.categories.find((c) => c.planRole === item.role)?.id ?? null,
             name: item.name,
             pointsPossible: HOMEWORK_POINTS,
@@ -256,7 +282,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
       for (const u of change.update) {
         await tx.assignment.update({
           where: { id: u.id },
-          data: { name: u.name, assignedOn: toDate(u.assignedOn), dueOn: toDate(u.dueOn), hiddenByPlan: u.hidden },
+          data: { name: u.name, code: safeCode(u.code, u.id), assignedOn: toDate(u.assignedOn), dueOn: toDate(u.dueOn), hiddenByPlan: u.hidden },
         });
       }
       if (change.remove.length > 0) await tx.assignment.deleteMany({ where: { id: { in: change.remove } } });
@@ -274,5 +300,7 @@ export async function syncPlanGradebooks(sectionId: string): Promise<SyncResult>
     total.removed += change.remove.length;
     total.kept += change.unlink.length;
   }
+  // A test the plan made, or anything else still without an ID, gets one from its name.
+  await fillAssignmentCodes(sectionId);
   return total;
 }

@@ -204,6 +204,7 @@ export function ClassPlan() {
             <thead>
               <tr>
                 <th>Work</th>
+                <th>ID</th>
                 <th>Assigned</th>
                 <th>Due</th>
                 <th>Size</th>
@@ -214,6 +215,9 @@ export function ClassPlan() {
               {work.data?.work.map((w) => (
                 <tr key={w.id} className="clickable" onClick={() => setEditingWork(w)}>
                   <td>{w.title}</td>
+                  <td className="small" style={{ fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>
+                    {w.code ?? <span className="muted">—</span>}
+                  </td>
                   <td>{w.assignedOn ? formatDay(w.assignedOn) : <span className="muted">—</span>}</td>
                   <td>{w.dueOn ? formatDay(w.dueOn) : <span className="muted">—</span>}</td>
                   <td title={w.shown ?? undefined}>{countText(w.count) || <span className="muted">—</span>}</td>
@@ -291,7 +295,7 @@ function DayCard({
 }: {
   day: PlanDay;
   onEdit: () => void;
-  onOpenWork: (work: { id: string; title: string }) => void;
+  onOpenWork: (work: { id: string; title: string; code: string | null }) => void;
 }) {
   const lesson = isLesson(day);
   return (
@@ -326,7 +330,13 @@ function DayCard({
   );
 }
 
-function ItemLine({ item, onOpenWork }: { item: PlanItem; onOpenWork: (work: { id: string; title: string }) => void }) {
+function ItemLine({
+  item,
+  onOpenWork,
+}: {
+  item: PlanItem;
+  onOpenWork: (work: { id: string; title: string; code: string | null }) => void;
+}) {
   const size = countText(item.count);
   return (
     <li>
@@ -350,6 +360,11 @@ function ItemLine({ item, onOpenWork }: { item: PlanItem; onOpenWork: (work: { i
         {size && (
           <span className="chip plan-count" title={item.shown ?? undefined}>
             {size}
+          </span>
+        )}
+        {item.work?.code && (
+          <span className="small muted" style={{ fontFamily: "ui-monospace, monospace", marginLeft: 8 }} title="Assignment ID">
+            [{item.work.code}]
           </span>
         )}
       </div>
@@ -619,7 +634,7 @@ function WorkDialog({
   onSaved,
 }: {
   classId: string;
-  work: { id: string; title: string };
+  work: { id: string; title: string; code?: string | null };
   onClose: () => void;
   onGoTo: (date: string) => void;
   onSaved: () => void;
@@ -633,6 +648,7 @@ function WorkDialog({
     [classId, work.id],
   );
   const [title, setTitle] = useState(work.title);
+  const [code, setCode] = useState<string | null>(null);
   const [scopes, setScopes] = useState<Record<string, string>>({});
   const [dates, setDates] = useState<Record<string, string>>({});
   const [newAssigned, setNewAssigned] = useState("");
@@ -652,7 +668,10 @@ function WorkDialog({
     ...(newAssigned ? [{ kind: "WORK", date: newAssigned }] : []),
     ...(newDue ? [{ kind: "DUE", date: newDue }] : []),
   ];
-  const nothingToSave = !renamed && changed.length === 0 && adds.length === 0;
+  const currentCode = loaded.data?.work.code ?? work.code ?? "";
+  const typedCode = (code ?? currentCode).trim();
+  const recoded = code !== null && typedCode !== currentCode && typedCode !== "";
+  const nothingToSave = !renamed && !recoded && changed.length === 0 && adds.length === 0;
 
   // A check or due day before the first assigned day is probably a slip, though it is allowed.
   const assignedDays = [...lines.filter((l) => l.kind === "WORK").map(dayOf), ...(newAssigned ? [newAssigned] : [])].sort();
@@ -666,6 +685,7 @@ function WorkDialog({
         method: "PATCH",
         body: {
           ...(renamed ? { title } : {}),
+          ...(recoded ? { code: typedCode } : {}),
           ...(changed.length
             ? {
                 lines: changed.map((line) => ({
@@ -705,6 +725,18 @@ function WorkDialog({
     >
       <Field label="Name" hint="A new name shows everywhere this work appears.">
         <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Name" maxLength={200} />
+      </Field>
+      <Field
+        label="Assignment ID"
+        hint="Names this work in the gradebook, the homework dropbox and your folders of scans. It stays the same when you rename the work. Changing it does not move anything already filed under the old one."
+      >
+        <input
+          value={code ?? currentCode}
+          onChange={(e) => setCode(e.target.value)}
+          aria-label="Assignment ID"
+          maxLength={80}
+          style={{ fontFamily: "ui-monospace, monospace" }}
+        />
       </Field>
 
       <h3 style={{ margin: "16px 0 2px" }}>Where it comes up</h3>
@@ -977,6 +1009,7 @@ function ExportDialog({
   const friday = addDays(start, 5);
   const [choice, setChoice] = useState<Choice>("week");
   const [format, setFormat] = useState<Format>("word");
+  const [withIds, setWithIds] = useState(true);
   const [from, setFrom] = useState(monday);
   const [to, setTo] = useState(addDays(start, 26));
   const [working, setWorking] = useState(false);
@@ -994,7 +1027,7 @@ function ExportDialog({
       const stem = `${className.replace(/[^a-z0-9]+/gi, "-")}-lesson-plan`;
       await download(
         format === "word"
-          ? `/classes/${classId}/plan/export.docx?from=${first}&to=${last}`
+          ? `/classes/${classId}/plan/export.docx?from=${first}&to=${last}${withIds ? "" : "&ids=0"}`
           : `/classes/${classId}/plan/export.json?from=${first}&to=${last}`,
         format === "word" ? `${stem}.docx` : `${stem}.plan.json`,
       );
@@ -1068,6 +1101,23 @@ function ExportDialog({
           </span>
         </label>
       </div>
+      {format === "word" && (
+        <label className="row" style={{ gap: 8, margin: "0 0 12px 26px", alignItems: "flex-start" }}>
+          <input
+            type="checkbox"
+            style={{ width: "auto", marginTop: 4 }}
+            checked={withIds}
+            onChange={(e) => setWithIds(e.target.checked)}
+          />
+          <span>
+            <strong>Show assignment IDs (teacher copy)</strong>
+            <span className="small muted" style={{ display: "block" }}>
+              Each piece of work is followed by its ID in [brackets]. Untick this for a copy to give to students and
+              families, who never see the IDs on the site.
+            </span>
+          </span>
+        </label>
+      )}
       {option("week", `This week: ${formatRange(monday, friday)}`)}
       {option("dates", "A stretch of weeks")}
       {choice === "dates" && (

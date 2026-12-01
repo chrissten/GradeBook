@@ -30,7 +30,8 @@ const itemSchema = z.object({
   text: z.string(),
   scope: z.string().nullable(),
   notes: z.array(z.string()),
-  work: z.object({ id: z.string(), title: z.string() }).nullable(),
+  /// `code` is the assignment ID, sent to the class's teachers and administrators only.
+  work: z.object({ id: z.string(), title: z.string(), code: z.string().nullable() }).nullable(),
   shown: z.string().nullable(),
   count: z.number().nullable(),
   warnings: z.array(z.string()),
@@ -52,6 +53,8 @@ export const planDaySchema = z.object({
 const workSchema = z.object({
   id: z.string(),
   title: z.string(),
+  /// The assignment ID, such as 2627_Alg2_5.1_Exercises.
+  code: z.string().nullable(),
   count: z.number().nullable(),
   shown: z.string().nullable(),
   assignedOn: z.string().nullable(),
@@ -163,7 +166,9 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const { from, to } = request.query;
       checkRange(from, to);
       const section = await requireSection(request.caller, request.params.id);
-      const days = await loadPlan(request.caller.schoolId, section.id, from, to);
+      const days = await loadPlan(request.caller.schoolId, section.id, from, to, {
+        codes: worksOnSection(request.caller, section),
+      });
       return { days: await readable(request.caller, section, days, from, to) };
     },
   );
@@ -175,10 +180,10 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["plans"],
         summary: "A class's plan as a Word document, for students and families",
         description:
-          "One page per week, Monday to Friday, laid against the school calendar, with counts worked out as on the plan screen. The range is widened to whole weeks. A week with no lesson day, or nothing planned in it yet, is left out; if nothing is left, the answer is a 400. Readable by anyone who can read the class's plan.",
+          "One page per week, Monday to Friday, laid against the school calendar, with counts worked out as on the plan screen. The range is widened to whole weeks. A week with no lesson day, or nothing planned in it yet, is left out; if nothing is left, the answer is a 400. Readable by anyone who can read the class's plan. A teacher's or administrator's copy shows each piece of work's assignment ID after its name; pass `ids=0` to leave them off a copy to hand out. Anyone else never gets them.",
         security: [{ bearerAuth: [] }],
         params: idParam,
-        querystring: z.object({ from: day, to: day }),
+        querystring: z.object({ from: day, to: day, ids: z.enum(["0", "1"]).optional() }),
         produces: [DOCX_MIME],
       },
     },
@@ -186,13 +191,15 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const { from, to } = request.query;
       checkRange(from, to);
       const section = await requireSection(request.caller, request.params.id);
+      // IDs are for teachers: the copy a family downloads never has them, whatever it asks for.
+      const showCodes = worksOnSection(request.caller, section) && request.query.ids !== "0";
 
       // Whole weeks, Sunday to Saturday, so a week is never handed out with days missing.
       const first = weekStart(from);
       const last = addDays(weekStart(to), 6);
       const [school, loaded, teachers] = await Promise.all([
         prisma.school.findUniqueOrThrow({ where: { id: request.caller.schoolId }, select: { name: true, timezone: true } }),
-        loadPlan(request.caller.schoolId, section.id, first, last),
+        loadPlan(request.caller.schoolId, section.id, first, last, { codes: showCodes }),
         prisma.sectionTeacher.findMany({
           where: { sectionId: section.id },
           include: { teacher: { select: { firstName: true, lastName: true } } },
@@ -214,6 +221,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         teachers: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`),
         asOf: todayIn(school.timezone),
         days,
+        showCodes,
       });
 
       return reply
@@ -454,7 +462,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         prisma.$transaction((tx) => savePlanDay(tx, request.caller.schoolId, sectionId, date, request.body)),
       );
       await syncGradebooks(sectionId);
-      const [saved] = await loadPlan(request.caller.schoolId, sectionId, date, date);
+      const [saved] = await loadPlan(request.caller.schoolId, sectionId, date, date, { codes: true });
       return withPublication([saved!], await publishedWeekStarts(sectionId, date, date))[0]!;
     },
   );
@@ -530,12 +538,13 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["plans"],
         summary: "Change a work set and the plan lines that mention it",
         description:
-          "`title` renames it everywhere it appears. `lines` changes lines of this work by id: new problems (`scope`; a blank scope on a check or due line means everything assigned) and/or another day (`date`, a lesson day on the school calendar; the line goes to the end of that day). `add` puts a new assigned (WORK), check or due line on a day. All of it or none.",
+          "`title` renames it everywhere it appears. `code` changes its assignment ID (letters, digits, dots, dashes and underscores; unique in the class); work already filed under the old ID is not moved. `lines` changes lines of this work by id: new problems (`scope`; a blank scope on a check or due line means everything assigned) and/or another day (`date`, a lesson day on the school calendar; the line goes to the end of that day). `add` puts a new assigned (WORK), check or due line on a day. All of it or none.",
         security: [{ bearerAuth: [] }],
         params: idParam.extend({ workId: z.string().uuid() }),
         body: z
           .object({
             title: z.string().min(1).optional(),
+            code: z.string().max(80).optional(),
             lines: z
               .array(z.object({ id: z.string().uuid(), scope: z.string().nullable().optional(), date: day.optional() }))
               .max(500)
@@ -546,7 +555,8 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
               .optional(),
           })
           .refine(
-            (body) => body.title !== undefined || body.lines !== undefined || body.add !== undefined,
+            (body) =>
+              body.title !== undefined || body.code !== undefined || body.lines !== undefined || body.add !== undefined,
             "Nothing to change",
           ),
         response: { 200: workWithLines, 400: errorSchema, 403: errorSchema, 404: errorSchema, 409: errorSchema },

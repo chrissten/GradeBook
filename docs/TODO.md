@@ -7,6 +7,62 @@ Who asked for each feature, and whether they have signed it off, is recorded in
 [`CHANGELOG.md`](../CHANGELOG.md). When a wishlist item below changes status, update
 that file too.
 
+## Next up: knowing who handed in what *(raised 2026-12-01 by Chris Stehno)*
+
+Assignment IDs (built 2026-12-01, see "Homework dropbox" below) give every piece of homework one
+name across the plan, the gradebook, the dropbox and the scan folders. These are the pieces still
+needed to use it.
+
+### 1. How a student is identified when they have no email of their own, or the teacher scans the work in
+
+**The gap.** The dropbox page is public, so a student is only a typed name, matched to the class
+list exactly (capitals and spacing aside; "Joe" will not match "Joseph"). That is fragile for a
+child who mistypes a name, and it does nothing for work that never goes through the page: Chris
+scans paper homework by hand into `HomeWork\Assignments\<set>\<student>\` on his own computer, where
+the gradebook cannot see it. Students can have a sign-in with a login ID and no email (README,
+"Login IDs and emails"), but the dropbox does not use one.
+
+**Options, roughly in order of how much they fix for how little**
+1. **Teacher hand-in on the Homework screen** *(recommended first)*. A signed-in teacher picks the
+   class, the assignment (from the same dropdown) and a **student from the roster**, then drops in
+   the scanned PDFs. Same S3 layout, same ID, `studentId` set with no typing and no name to
+   mismatch. Fixes hand-scanned work and the "name not on the class list" cases a teacher sorts out
+   later (re-file a submission to the right child).
+2. **Bulk load from the scan folders.** Rename `HomeWork\Assignments\<set>\` folders to the
+   assignment ID (`2627_Alg2_5.1_Exercises\<student>\...pdf`), then a script reads the tree,
+   matches each folder name to the roster exactly, uploads to S3 under the ID and records the
+   submissions, and lists every name it could not match. This is what ties those folders to the app.
+   Depends on the folder rename, and on the grading tool in each class's `Tools\` writing its runs
+   by ID.
+3. **A per-student hand-in code** (a short code on a card or in the planner) typed beside the name.
+   No email, nothing guessable, and it removes spelling from the match. Needs a code per child and a
+   way to re-issue it.
+4. **Student sign-in on the dropbox** with the login ID they already have: the page then knows the
+   child and shows only their classes. Best for older students; needs a session on a page that is
+   public today, and children without any login are still left out.
+5. **A parent submits for their child** from their own account. Parents already see their children;
+   needs an upload on the family screens.
+
+**Questions for Chris:** how many students have no usable email or login? Is it mostly paper
+scanned by you, or students photographing work at home? Should a name that does not match be held
+for the teacher to file, rather than filed as "unfiled"?
+
+### 2. The assignment tracker (what the IDs are for)
+
+One screen per class: assignments down the side, students across (or the reverse), each cell
+showing **handed in** (with the link to the scan), **graded** (the gradebook mark and code) and
+**missing** (due, nothing handed in, no mark). Built on `DropboxSubmission.assignmentCode` and
+`studentId`, `Assignment.code` and the marks, so it needs no new data; work that arrives outside
+the dropbox (option 1 or 2 above) joins it the same way. The class's "Not graded yet" report is the
+nearest thing today.
+
+### 3. Folders and tools on the computer
+
+Rename each class's `HomeWork\Assignments\<set>` folders to the assignment ID and have the grading
+tools (`Algebra\Tools\evaluate.py` and its Geometry and Physics counterparts) key their runs and
+`scores.csv` by ID, so a graded batch can be matched to the gradebook without retyping names.
+`npm run plan:ids -- <plan file> --csv` gives the list to rename from.
+
 ## Head of school wishlist (received 2026-11-07)
 
 Eight areas, written up as the head of school sent them. **When an item is worked on,
@@ -763,6 +819,50 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   Worth turning into a proper test once the API tests have a database to run against.
 
 ## Homework dropbox
+
+**Assignment IDs, and filing hand-ins by them — BUILT 2026-12-01** (asked for by Chris Stehno). Every
+piece of homework has an ID such as `2627_Alg2_5.1_Exercises`; the dropdown on the dropbox page
+files each hand-in under it. Docs: README "Assignment IDs" and "Homework dropbox".
+
+**Changes**
+- Migration `20261201000000_assignment_codes`: `CourseSection.idCode`, `PlanWork.code` (unique in
+  the class), `Assignment.code` (unique in a gradebook), `DropboxSubmission.assignmentCode` and
+  `studentId`. No data is changed by the migration; the server fills IDs in when it starts.
+- `api/src/lib/assignmentCode.ts` (pure rules + `assignmentCode.test.ts`, which uses the real titles
+  from the three class plans) and `assignmentCodeDb.ts` (`ensureWorks`, `fillAssignmentCodes`,
+  `backfillAssignmentCodes`, called from `server.ts` at start-up, the plan save and sync, assignment
+  creation and gradebook copying, and the dropbox).
+- `planDb.ts`: a new piece of work gets its ID; `loadPlan` returns it only when asked
+  (`{ codes: true }`), so nothing that serves a family can show one by omission. `editWork` can change
+  an ID (checked, unique in the class). `planGradebook.ts`: plan-made assignments take and follow the
+  work's ID (an ID clash with a hand-made assignment is told apart rather than failing the sync).
+- `planDocx.ts` / `routes/plans.ts`: the Word copy shows `[ID]` after each piece of work for a
+  teacher or administrator, with "Teacher copy" in the footer; `?ids=0` leaves them off. A parent or
+  student never gets them whatever they ask for.
+- `routes/dropbox.ts`: the dropdown offers published homework that has been assigned (no tests or
+  finals, nothing before its assigned day); a hand-in is filed in S3 under
+  `<class>/<assignment ID>/<student>/...`, records the ID and the exactly-matched `studentId`, and the
+  teacher's email shows the ID and warns when the name matches nobody. `routes/homework.ts` and
+  `Homework.tsx` show the ID and "Not on the class list".
+- Web: ID on plan lines, a column in "Work in this class", an editable field in the work dialog, a
+  read-only one in the assignment editor, "Assignment ID prefix" in the class's Edit dialog,
+  "Show assignment IDs" in the plan download. `npm run plan:ids` lists a plan file's IDs offline.
+- Verified end to end on a throwaway Postgres (migration, IDs from a saved plan, teacher and parent
+  views of the plan, the Word copy with and without IDs, a gradebook following the plan and keeping
+  the ID through a rename and a manual change, the public list, exact name matching, and the
+  backfill, which is idempotent). Not exercised: a real upload and SES send (needs the bucket).
+
+**Still open**
+- Existing submissions are not re-filed or given an ID: `assignmentCode` is null on everything handed
+  in before this, though `assignmentId` still links it to its assignment.
+- The first deploy gives every existing class an ID prefix worked out from its name. Check each
+  class's *Assignment ID prefix* once (Classes → Edit) before relying on it: a class not named
+  Algebra, Geometry, Physics and so on gets the first four letters of its name.
+- Long titles are cut at about 44 characters, so two long Physics titles can end in the same words
+  and one gets `_2`. Rename an ID by hand if it reads badly.
+- An ID changed in the app is not carried by the plan *file* (the format has no field for it), so
+  `plan:ids` and a re-import into another class make fresh ones.
+- Names must still match exactly, and the typed name is all the page knows; see "Next up" above.
 
 **Classes are connected to teachers by account, not by email — BUILT 2026-11-08.** A class
 can have any number of teachers; the dropbox mails and shows work to all of them.

@@ -384,6 +384,7 @@ function EditClassDialog({
   const toast = useToast();
   const [name, setName] = useState(schoolClass.name);
   const [subject, setSubject] = useState(schoolClass.subject ?? "");
+  const [idCode, setIdCode] = useState(schoolClass.idCode ?? "");
   const [period, setPeriod] = useState(schoolClass.period ?? "");
   const [room, setRoom] = useState(schoolClass.room ?? "");
   const [gradeLevel, setGradeLevel] = useState(schoolClass.gradeLevel ?? "");
@@ -405,6 +406,8 @@ function EditClassDialog({
         body: {
           name,
           subject: subject || null,
+          // Blank leaves the ID code to be worked out from the class's name, as before.
+          ...(idCode.trim() || schoolClass.idCode ? { idCode: idCode.trim() || null } : {}),
           period: period || null,
           room: room || null,
           gradeLevel: gradeLevel || null,
@@ -453,6 +456,18 @@ function EditClassDialog({
             <input value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)} />
           </Field>
         </div>
+        <Field
+          label="Assignment ID prefix"
+          hint="The class part of each homework ID, for example Alg2 in 2627_Alg2_5.1_Exercises. Letters and digits only. Changing it affects new assignments, not ones that already have an ID."
+        >
+          <input
+            value={idCode}
+            onChange={(e) => setIdCode(e.target.value)}
+            placeholder="Worked out from the name"
+            maxLength={20}
+            pattern="[A-Za-z0-9][A-Za-z0-9.\-]*"
+          />
+        </Field>
         <div className="fields">
           <Field label="Period">
             <input value={period} onChange={(e) => setPeriod(e.target.value)} />

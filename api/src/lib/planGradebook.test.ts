@@ -70,7 +70,7 @@ test("a new plan-made assignment is created, an unchanged one left alone, a chan
     [{ ...desired[0]!, name: "Chapter 3 Lesson 1", dueOn: "2026-09-16" }],
     existing,
   );
-  assert.deepEqual(change.update, [{ id: "a1", name: "Chapter 3 Lesson 1", assignedOn: "2026-09-11", dueOn: "2026-09-16", hidden: false }]);
+  assert.deepEqual(change.update, [{ id: "a1", name: "Chapter 3 Lesson 1", code: null, assignedOn: "2026-09-11", dueOn: "2026-09-16", hidden: false }]);
   assert.deepEqual(change.create, []);
 });
 
@@ -173,8 +173,27 @@ test("publishing or withdrawing a week updates the assignment, and nothing else"
   // The week is published: the same assignment is let out.
   const out = withHidden(gradeItems({ work: [work[0]!], tests: [] }), new Set(["2026-09-06"]))[0]!;
   assert.deepEqual(reconcile([out], existing).update, [
-    { id: "a1", name: item.name, assignedOn: item.assignedOn, dueOn: item.dueOn, hidden: false },
+    { id: "a1", name: item.name, code: null, assignedOn: item.assignedOn, dueOn: item.dueOn, hidden: false },
   ]);
   // A new assignment starts hidden when its week is a draft.
   assert.equal(reconcile([item], []).create[0]!.hidden, true);
+});
+
+test("an assignment follows its work's ID, and a test keeps whatever ID it has", () => {
+  const [item] = gradeItems({ work: [{ ...work[0]!, code: "2627_Geom_3.1" }], tests: [] });
+  assert.equal(item!.code, "2627_Geom_3.1");
+  const have = (code: string | null): ExistingAssignment[] => [
+    { id: "a1", planKey: item!.key, name: item!.name, code, assignedOn: item!.assignedOn, dueOn: item!.dueOn, hidden: false, marks: 0 },
+  ];
+  // Same ID: nothing to do. No ID yet, or a changed one: the plan's wins.
+  assert.deepEqual(reconcile([item!], have("2627_Geom_3.1")).update, []);
+  assert.equal(reconcile([item!], have(null)).update[0]!.code, "2627_Geom_3.1");
+  assert.equal(reconcile([item!], have("2627_Geom_old")).update[0]!.code, "2627_Geom_3.1");
+
+  // A test has no ID from the plan, so the one it was given from its name is left alone.
+  const [test] = gradeItems({ work: [], tests: [{ date: "2026-09-03", text: "Test Chapter 1" }] });
+  const tested: ExistingAssignment[] = [
+    { id: "t1", planKey: test!.key, name: test!.name, code: "2627_Geom_Test_Chapter_1", assignedOn: test!.assignedOn, dueOn: test!.dueOn, hidden: false, marks: 0 },
+  ];
+  assert.deepEqual(reconcile([test!], tested).update, []);
 });

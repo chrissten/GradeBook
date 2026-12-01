@@ -130,7 +130,7 @@ export async function loadGrid(options: GridOptions) {
 
   return {
     categories: gradebook.categories.map(serializeCategory),
-    assignments: assignments.map(serializeAssignment),
+    assignments: assignments.map((a) => serializeAssignment(a, { withCode: !publishedOnly })),
     excuseRequests: excuseRequests.map((r) => ({
       id: r.id,
       assignmentId: r.assignmentId,

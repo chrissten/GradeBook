@@ -27,6 +27,8 @@ import {
 import { prisma } from "../lib/prisma.js";
 import { FAMILY_VISIBLE_ASSIGNMENT } from "../lib/visibility.js";
 import { recipientsForTeachers } from "../lib/addresses.js";
+import { nameKey } from "../lib/assignmentCode.js";
+import { fillAssignmentCodes } from "../lib/assignmentCodeDb.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // api/public sits next to both api/src and api/dist, so one path serves dev and prod.
@@ -94,7 +96,8 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
                 id: z.string(),
                 name: z.string(),
                 instructorName: z.string(),
-                /// The class's published gradebook assignments, newest due date first.
+                /// The class's published homework that has been assigned, newest due date first. Names and
+                /// dates only: the assignment IDs are for teachers and never go out on this page.
                 assignments: z.array(
                   z.object({ id: z.string(), name: z.string(), dueOn: z.string().nullable() }),
                 ),
@@ -130,7 +133,12 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
             where: { isTemplate: false },
             select: {
               assignments: {
-                where: FAMILY_VISIBLE_ASSIGNMENT,
+                where: {
+                  ...FAMILY_VISIBLE_ASSIGNMENT,
+                  // Work to hand in: not a test or a final, and not before the day it is assigned.
+                  NOT: { category: { planRole: { in: ["TEST", "FINAL"] } } },
+                  OR: [{ assignedOn: null }, { assignedOn: { lte: new Date() } }],
+                },
                 select: { id: true, name: true, dueOn: true, createdAt: true },
               },
             },
@@ -297,17 +305,21 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
       // they have confirmed on their Profile.
       const recipients = await recipientsForTeachers(section.teachers.map(({ teacher }) => teacher));
 
-      let picked: { id: string; name: string } | null = null;
+      const pickedWhere = {
+        id: parsed.data.assignmentId,
+        ...FAMILY_VISIBLE_ASSIGNMENT,
+        gradebook: { sectionId: section.id, isTemplate: false },
+      };
+      let picked: { id: string; name: string; code: string | null } | null = null;
       if (parsed.data.assignmentId) {
-        picked = await prisma.assignment.findFirst({
-          where: {
-            id: parsed.data.assignmentId,
-            ...FAMILY_VISIBLE_ASSIGNMENT,
-            gradebook: { sectionId: section.id, isTemplate: false },
-          },
-          select: { id: true, name: true },
-        });
+        picked = await prisma.assignment.findFirst({ where: pickedWhere, select: { id: true, name: true, code: true } });
         if (!picked) throw new AppError(400, "Bad Request", "That assignment is not available");
+        if (!picked.code) {
+          // An assignment from before IDs existed, or made a moment ago: give it its ID now.
+          await fillAssignmentCodes(section.id);
+          picked = await prisma.assignment.findFirst({ where: pickedWhere, select: { id: true, name: true, code: true } });
+          if (!picked) throw new AppError(400, "Bad Request", "That assignment is not available");
+        }
       }
 
       const studentName = oneLine(parsed.data.studentName, 100);
@@ -319,9 +331,21 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
           : null;
       const note = parsed.data.note?.trim().slice(0, 1000) || null;
 
+      // The page is public, so the student's name is typed, not chosen from a roster. It counts as
+      // a child in the class only if it matches one exactly (case, spacing and punctuation aside).
+      // The student is never told whether it did, so the page cannot be used to test for names.
+      const student = await findEnrolledStudent(section.id, studentName);
+
       const submissionId = randomUUID();
       const day = new Date().toISOString().slice(0, 10);
-      const prefix = `${slug(className)}/${day}/${submissionId}`;
+      // Filed by class, then assignment ID, then student, so the scans of one assignment sit
+      // together and match the folder of the same name on the teacher's own computer.
+      const prefix = [
+        slug(className),
+        picked?.code ?? "unfiled",
+        nameKey(studentName) ? slug(nameKey(studentName)) : "student",
+        `${day}_${submissionId}`,
+      ].join("/");
 
       const stored: StoredFile[] = [];
       for (const [index, file] of incoming.entries()) {
@@ -332,7 +356,10 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
             Key: key,
             Body: file.data,
             ContentType: file.contentType,
-            Metadata: { student: encodeURIComponent(studentName) },
+            Metadata: {
+              student: encodeURIComponent(studentName),
+              ...(picked?.code ? { "assignment-code": picked.code } : {}),
+            },
           }),
         );
         stored.push({ name: file.name, key, size: file.data.length, contentType: file.contentType });
@@ -345,7 +372,9 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
           id: submissionId,
           sectionId: section.id,
           assignmentId: picked?.id ?? null,
+          assignmentCode: picked?.code ?? null,
           studentName,
+          studentId: student?.id ?? null,
           assignment,
           note,
           files: stored as unknown as object,
@@ -370,6 +399,8 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
           recipients,
           studentName,
           assignment,
+          assignmentCode: picked?.code ?? null,
+          rosterMatch: student !== null,
           note,
           files: stored,
           markedPending: picked !== null,
@@ -394,12 +425,16 @@ async function notifyInstructor(options: {
   recipients: string[];
   studentName: string;
   assignment: string | null;
+  /// The picked assignment's ID. For the teacher's email only.
+  assignmentCode: string | null;
+  /// Whether the typed name is exactly a child enrolled in the class.
+  rosterMatch: boolean;
   note: string | null;
   files: StoredFile[];
   /// The student picked a gradebook assignment, which is now waiting to be marked.
   markedPending: boolean;
 }) {
-  const { className, recipients, studentName, assignment, note, files, markedPending } = options;
+  const { className, recipients, studentName, assignment, assignmentCode, rosterMatch, note, files, markedPending } = options;
   if (recipients.length === 0) throw new Error(`no teacher with an email on ${className}`);
 
   const links = await Promise.all(
@@ -433,7 +468,8 @@ async function notifyInstructor(options: {
 
   const text = [
     `${studentName} handed in ${count} for ${className}.`,
-    assignment ? `Assignment: ${assignment}` : null,
+    assignment ? `Assignment: ${assignment}${assignmentCode ? ` [${assignmentCode}]` : ""}` : null,
+    rosterMatch ? null : `The name "${studentName}" does not match anyone enrolled in ${className}. Check the spelling before filing it.`,
     note ? `Note: ${note}` : null,
     markedPending ? "In the gradebook, that assignment is now marked as handed in, waiting to be marked." : null,
     "",
@@ -458,7 +494,8 @@ async function notifyInstructor(options: {
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #d6d1c7;border-radius:10px;padding:24px">
 <tr><td><h1 style="margin:0 0 4px;font-size:18px;color:#073336">New homework from ${escapeHtml(studentName)}</h1>
 <p style="margin:0 0 4px;color:#4a4540;font-size:14px">${escapeHtml(className)} &middot; ${count}</p>
-${assignment ? `<p style="margin:0 0 4px;color:#4a4540;font-size:14px">Assignment: ${escapeHtml(assignment)}</p>` : ""}
+${assignment ? `<p style="margin:0 0 4px;color:#4a4540;font-size:14px">Assignment: ${escapeHtml(assignment)}${assignmentCode ? ` <span style="font-family:monospace">[${escapeHtml(assignmentCode)}]</span>` : ""}</p>` : ""}
+${rosterMatch ? "" : `<p style="margin:8px 0 0;color:#b91c1c;font-size:13px">The name &ldquo;${escapeHtml(studentName)}&rdquo; does not match anyone enrolled in ${escapeHtml(className)}. Check the spelling before filing it.</p>`}
 ${note ? `<p style="margin:12px 0 0;color:#1a1a18;font-size:14px;white-space:pre-wrap">${escapeHtml(note)}</p>` : ""}
 ${markedPending ? `<p style="margin:12px 0 0;color:#4a4540;font-size:13px">In the gradebook, that assignment is now marked as handed in, waiting to be marked.</p>` : ""}
 </td></tr>
@@ -481,6 +518,27 @@ ${markedPending ? `<p style="margin:12px 0 0;color:#4a4540;font-size:13px">In th
       },
     }),
   );
+}
+
+/// The one child enrolled in the class whose name is `typed`, or null. A name matches as
+/// "First Last", "Preferred Last" or "Last, First", ignoring case, accents, spacing and
+/// punctuation and nothing else: "Joe" is not "Joseph". Two children with the same name match
+/// nobody, rather than the wrong one.
+export async function findEnrolledStudent(sectionId: string, typed: string) {
+  const want = nameKey(typed);
+  if (!want) return null;
+  const rows = await prisma.enrollment.findMany({
+    where: { sectionId, droppedOn: null, student: { isActive: true } },
+    select: { student: { select: { id: true, firstName: true, lastName: true, preferredName: true } } },
+  });
+  const hits = new Set<string>();
+  for (const { student: s } of rows) {
+    const firsts = [s.firstName, s.preferredName].filter((n): n is string => !!n);
+    for (const first of firsts) {
+      if (nameKey(`${first} ${s.lastName}`) === want || nameKey(`${s.lastName} ${first}`) === want) hits.add(s.id);
+    }
+  }
+  return hits.size === 1 ? { id: [...hits][0]! } : null;
 }
 
 /// The host a browser says the page came from. Anything that is not a URL (a

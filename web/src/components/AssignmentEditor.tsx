@@ -144,6 +144,14 @@ export function AssignmentEditor({
         <Field label="Name">
           <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus={!fromPlan} disabled={fromPlan} />
         </Field>
+        {assignment?.code && (
+          <Field
+            label="Assignment ID"
+            hint="Names this assignment in the lesson plan, the homework dropbox and your folders of scans. It does not change when the assignment is renamed."
+          >
+            <input value={assignment.code} readOnly style={{ fontFamily: "ui-monospace, monospace" }} onFocus={(e) => e.target.select()} />
+          </Field>
+        )}
         <Field label="Category">
           <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">Uncategorised</option>

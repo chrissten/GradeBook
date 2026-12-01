@@ -100,14 +100,19 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
         response: {
           200: z.object({
             classes: z.array(z.object({ id: z.string(), name: z.string() })),
-            assignment: z.object({ id: z.string(), name: z.string() }).nullable(),
+            assignment: z.object({ id: z.string(), name: z.string(), code: z.string().nullable() }).nullable(),
             submissions: z.array(
               z.object({
                 id: z.string(),
                 classId: z.string(),
                 className: z.string(),
                 assignmentId: z.string().nullable(),
+                /// The assignment's ID as it was when the work was handed in.
+                assignmentCode: z.string().nullable(),
                 studentName: z.string(),
+                /// Whether the typed name was exactly a child enrolled in the class.
+                studentMatched: z.boolean(),
+                studentId: z.string().nullable(),
                 assignment: z.string().nullable(),
                 note: z.string().nullable(),
                 files: z.array(storedFileSchema.pick({ name: true, size: true, contentType: true })),
@@ -153,7 +158,7 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
                 id: assignmentId,
                 gradebook: { sectionId: { in: sectionIds } },
               },
-              select: { id: true, name: true },
+              select: { id: true, name: true, code: true },
             })
           : null,
       ]);
@@ -169,7 +174,10 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
           classId: (row.sectionId ?? row.classId)!,
           className: row.section?.name ?? row.class?.name ?? "(removed class)",
           assignmentId: row.assignmentId,
+          assignmentCode: row.assignmentCode,
           studentName: row.studentName,
+          studentMatched: row.studentId !== null,
+          studentId: row.studentId,
           assignment: row.assignment,
           note: row.note,
           files: z

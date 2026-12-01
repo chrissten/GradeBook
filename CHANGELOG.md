@@ -253,6 +253,7 @@ or removed.
 | Draft and published weeks of a lesson plan; staff list of plans waiting to be published | Decided by Chris Stehno in conversation: families do not see a plan until published; administrators see proposals first | 2026-11-24 | No |
 | Assignment editor (edit name, points, weight, dates, status; reachable from the gradebook list, grid and lesson plan) | Asked for by Chris Stehno in conversation: there was no way to edit an assignment, and screens should link to each other | 2026-11-24 | No |
 | Assignment dates shown a day early in US timezones, fixed | A bug found while checking the plan-fed gradebook | 2026-11-24 | No |
+| Assignment IDs (`2627_Alg2_5.1_Exercises`) on every piece of homework, shown to teachers only (plan, Word copy, gradebook, Homework screen); the dropbox files each hand-in under its ID and matches the typed name to the class list exactly | Asked for by Chris Stehno in conversation: one name to track what is due, who handed it in, where the scans are and what has been graded, across the plan, the gradebook and his scan folders | 2026-12-01 | No |
 
 ## Open questions for stakeholders
 

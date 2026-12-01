@@ -12,10 +12,19 @@ import {
 } from "../lib/access.js";
 import { badRequest, notFound } from "../lib/errors.js";
 
+/// The class part of an assignment ID: letters, digits, dots and dashes (no underscore, which
+/// separates the parts of the ID).
+const classIdCode = z
+  .string()
+  .max(20)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9.-]*$/, "Use letters and digits only, such as Alg2");
+
 const sectionSchema = z.object({
   id: z.string(),
   name: z.string(),
   subject: z.string().nullable(),
+  /// The class part of its assignment IDs (the "Alg2" of 2627_Alg2_5.1_Exercises), or null until one is made.
+  idCode: z.string().nullable(),
   period: z.string().nullable(),
   room: z.string().nullable(),
   gradeLevel: z.string().nullable(),
@@ -82,6 +91,7 @@ export const sectionRoutes: FastifyPluginAsyncZod = async (app) => {
         body: z.object({
           name: z.string().min(1),
           subject: z.string().optional(),
+          idCode: classIdCode.optional(),
           period: z.string().optional(),
           room: z.string().optional(),
           gradeLevel: z.string().optional(),
@@ -124,6 +134,7 @@ export const sectionRoutes: FastifyPluginAsyncZod = async (app) => {
         body: z.object({
           name: z.string().min(1).optional(),
           subject: z.string().nullable().optional(),
+          idCode: classIdCode.nullable().optional(),
           period: z.string().nullable().optional(),
           room: z.string().nullable().optional(),
           gradeLevel: z.string().nullable().optional(),

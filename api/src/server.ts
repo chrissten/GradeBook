@@ -6,6 +6,7 @@ import { runFollowUpDigest, runWeeklyReports } from "./lib/alerts.js";
 import { runPlanChangeNotices } from "./lib/planAlerts.js";
 import { prisma } from "./lib/prisma.js";
 import { seedDemoSchool } from "./lib/demoSeed.js";
+import { backfillAssignmentCodes } from "./lib/assignmentCodeDb.js";
 
 const app = await buildApp();
 
@@ -26,6 +27,10 @@ try {
   app.log.error(error);
   process.exit(1);
 }
+
+// Work that was there before assignment IDs existed gets one. Idempotent, and in the background:
+// the server does not wait for it.
+backfillAssignmentCodes(app.log).catch((error) => app.log.error({ err: error }, "assignment ID backfill failed"));
 
 // The sweep runs hourly and decides for itself whose digest is due this hour, so
 // teachers in different timezones — or with different preferred hours — are all

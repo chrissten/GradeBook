@@ -147,6 +147,7 @@ title (`Ch. 3 L1` and `Ch. 3 L1 Set III`).
 cd api
 npm run plan:check -- ..\planning\work\my-plan.plan.json      # check a file, offline, no database
 npm run plan:check -- file.plan.json --strict                  # exit code 1 on anything worth a look
+npm run plan:ids -- file.plan.json                        # the assignment IDs the file will get (add --csv)
 npm run plan:load  -- file.plan.json --class "Geometry"        # preview against a database
 npm run plan:load  -- file.plan.json --class "Geometry" --write
 npm run plan:export -- --class "Geometry" > geometry.plan.json # a database -> file

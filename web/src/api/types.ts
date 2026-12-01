@@ -42,6 +42,8 @@ export interface SchoolClass {
   id: string;
   name: string;
   subject: string | null;
+  /// The class part of its assignment IDs ("Alg2" in 2627_Alg2_5.1_Exercises); null until one is made.
+  idCode: string | null;
   period: string | null;
   room: string | null;
   gradeLevel: string | null;
@@ -110,6 +112,8 @@ export interface Assignment {
   fromPlan: boolean;
   /// The piece of plan work behind it, when it came from homework in the plan.
   planWorkId: string | null;
+  /// Its ID, such as 2627_Alg2_5.1_Exercises. Teachers only: null on anything a family reads.
+  code: string | null;
   scoreCount: number | null;
   /// Dropbox homework for this assignment not yet ticked off as completed.
   homeworkCount: number | null;
@@ -513,7 +517,8 @@ export interface PlanItem {
   /// WORK: which problems or part; CHECK and DUE: an override of what the work adds up to.
   scope: string | null;
   notes: string[];
-  work: { id: string; title: string } | null;
+  /// `code` is the assignment ID, which only the class's teachers and administrators are sent.
+  work: { id: string; title: string; code: string | null } | null;
   /// The problems as shown, and how many when they are numbers.
   shown: string | null;
   count: number | null;
@@ -623,6 +628,8 @@ export interface PlanWorkAssignment {
 export interface PlanWorkSummary {
   id: string;
   title: string;
+  /// The assignment ID, such as 2627_Alg2_5.1_Exercises.
+  code: string | null;
   count: number | null;
   shown: string | null;
   assignedOn: string | null;

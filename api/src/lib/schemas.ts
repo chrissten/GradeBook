@@ -45,6 +45,8 @@ export const assignmentSchema = z.object({
   /// Made by the lesson plan, which owns its name and dates.
   fromPlan: z.boolean(),
   planWorkId: z.string().nullable(),
+  /// The assignment's ID, such as 2627_Alg2_5.1_Exercises. Null on anything built for a family.
+  code: z.string().nullable(),
   scoreCount: z.number().nullable(),
   /// Homework handed in through the dropbox for this assignment and not yet ticked
   /// off as completed. Null where it was not counted.

@@ -3,6 +3,8 @@ import { prisma } from "./prisma.js";
 import { formatDay, parseDay } from "./attendance.js";
 import { badRequest } from "./errors.js";
 import { calendarDays } from "./calendarDb.js";
+import { codeProblem } from "./assignmentCode.js";
+import { ensureWorks } from "./assignmentCodeDb.js";
 import { isLessonDay, type DayInfo } from "./calendar.js";
 import {
   cleanItems,
@@ -21,7 +23,8 @@ export interface PlanItemView {
   text: string;
   scope: string | null;
   notes: string[];
-  work: { id: string; title: string } | null;
+  /// `code` is the work's assignment ID. It is for teachers: what a family is sent has it left out.
+  work: { id: string; title: string; code: string | null } | null;
   /// The problems as shown: typed, or the sum of what the work set was assigned.
   shown: string | null;
   /// How many problems, when they are numbers.
@@ -38,11 +41,16 @@ export interface PlanDayView extends DayInfo {
 
 /// A class's plan from `from` to `to` (inclusive), one entry for every date: what the school
 /// calendar says it is, and the lines planned for it, if any. A closure shows as a closure.
+///
+/// Assignment IDs are for teachers, so a work's `code` comes back null unless the caller says
+/// `codes: true`, which only a screen for the class's teachers does. Leaving it off is the safe
+/// default: anything that serves a family or a student cannot show one by forgetting to hide it.
 export async function loadPlan(
   schoolId: string,
   sectionId: string,
   from: string,
   to: string,
+  options: { codes?: boolean } = {},
 ): Promise<PlanDayView[]> {
   const [calendar, planned] = await Promise.all([
     calendarDays(schoolId, from, to),
@@ -76,7 +84,7 @@ export async function loadPlan(
           text: item.text,
           scope: item.scope,
           notes: item.notes,
-          work: item.work ? { id: item.work.id, title: item.work.title } : null,
+          work: item.work ? { id: item.work.id, title: item.work.title, code: options.codes ? item.work.code : null } : null,
           shown: size.shown,
           count: size.count,
           warnings: item.scope ? problemListWarnings(item.scope) : [],
@@ -125,16 +133,9 @@ export async function savePlanDay(
     const reason = info ? whyNoPlan(info) : null;
     if (reason) throw badRequest(reason);
 
+    // A title not seen before is a new piece of work, and gets its assignment ID now.
     const titles = [...new Set(items.map((i) => i.work).filter((t): t is string => !!t))];
-    const works = new Map<string, string>();
-    for (const title of titles) {
-      const work = await db.planWork.upsert({
-        where: { sectionId_title: { sectionId, title } },
-        create: { sectionId, title },
-        update: {},
-      });
-      works.set(title, work.id);
-    }
+    const works = await ensureWorks(db, sectionId, titles, day);
 
     const planDay = await db.planDay.upsert({
       where: { sectionId_date: { sectionId, date } },
@@ -164,6 +165,8 @@ export async function savePlanDay(
 export interface WorkView {
   id: string;
   title: string;
+  /// The assignment ID, such as 2627_Alg2_5.1_Exercises.
+  code: string | null;
   /// How many problems were assigned in all, when they are numbers.
   count: number | null;
   /// The problems as shown, or null.
@@ -217,6 +220,8 @@ export async function workLines(sectionId: string, workId: string): Promise<Work
 export interface WorkEdit {
   /// A new name, everywhere the work appears.
   title?: string;
+  /// A different assignment ID. The files already filed under the old one stay where they are.
+  code?: string;
   /// Lines of this work, by id: new problems (`scope`; null clears it) and/or another day.
   lines?: { id: string; scope?: string | null; date?: string }[];
   /// Lines to add to the plan for this work: its assigned day, or the day it is due.
@@ -259,8 +264,17 @@ export async function editWork(schoolId: string, sectionId: string, workId: stri
   const title = edit.title === undefined ? null : cleanTitle(edit.title);
   if (title !== null && (!title || title.length > 200)) throw badRequest("Give it a name of up to 200 characters");
 
+  const code = edit.code === undefined ? null : edit.code.trim();
+  if (code !== null) {
+    const problem = codeProblem(code);
+    if (problem) throw badRequest(problem);
+    const clash = await prisma.planWork.findFirst({ where: { sectionId, code, NOT: { id: workId } }, select: { title: true } });
+    if (clash) throw badRequest(`"${clash.title}" already has the ID ${code}`);
+  }
+
   await prisma.$transaction(async (tx) => {
     if (title !== null) await tx.planWork.update({ where: { id: workId }, data: { title } });
+    if (code !== null) await tx.planWork.update({ where: { id: workId }, data: { code } });
 
     const lastLine = async (date: string) => {
       const day = await tx.planDay.upsert({
@@ -315,6 +329,7 @@ export async function listWork(sectionId: string): Promise<WorkView[]> {
     return {
       id: work.id,
       title: work.title,
+      code: work.code,
       count: numbers.length || null,
       shown: numbers.length ? formatProblems(numbers) : null,
       assignedOn: dates("WORK")[0] ?? null,

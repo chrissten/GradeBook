@@ -53,6 +53,7 @@ export function serializeSection(
     id: section.id,
     name: section.name,
     subject: section.subject,
+    idCode: section.idCode,
     period: section.period,
     room: section.room,
     gradeLevel: section.gradeLevel,
@@ -103,14 +104,19 @@ export function serializeCategory(category: Category & { _count?: { assignments:
   };
 }
 
+/// `withCode` puts the assignment's ID in: for a teacher's screen. Left off, `code` is null, so
+/// something built for a family or a student cannot show an ID by forgetting to take it out.
 export function serializeAssignment(
   assignment: Assignment & { _count?: { scores: number; homework?: number } },
+  options: { withCode?: boolean } = {},
 ) {
   return {
     id: assignment.id,
     gradebookId: assignment.gradebookId,
     categoryId: assignment.categoryId,
     name: assignment.name,
+    /// The assignment's ID, such as 2627_Alg2_5.1_Exercises. For teachers; a family's reports leave it out.
+    code: options.withCode ? assignment.code : null,
     description: assignment.description,
     pointsPossible: Number(assignment.pointsPossible),
     weight: Number(assignment.weight),

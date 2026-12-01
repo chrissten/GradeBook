@@ -429,6 +429,45 @@ npx tsx api/scripts/load-plan.ts physics.json --class "Introductory Physics"    
 npx tsx api/scripts/load-plan.ts physics.json --class "Introductory Physics" --write
 ```
 
+## Assignment IDs
+
+Every piece of homework in every class has one **ID**, which is how the lesson plan, the gradebook,
+the homework dropbox and the folders of scans on a teacher's computer talk about the same thing:
+
+```
+2627_Alg2_5.1_Exercises
+^^^^ ^^^^ ^^^^^^^^^^^^^
+year class assignment
+```
+
+- **Year** is the school year, July to June (`2627` is 2026-27). **Class** is the class's
+  *Assignment ID prefix* (Classes → the class → Edit), worked out from its name the first time it
+  is needed ("Algebra II" is `Alg2`, "Geometry" `Geom`, "Introductory Physics" `Phys`) and kept.
+  **Assignment** comes from the work's title: the chapter and lesson numbers are kept ("Ch. 7 L1"
+  and "Chapter 7. Lesson 7.1" are both `7.1`), page references are dropped, and the rest of the
+  words are joined with underscores. If two titles boil down to the same words the second gets
+  `_2`. The rules and their tests are `api/src/lib/assignmentCode.ts` and its test.
+- **Made once, then kept.** A piece of plan work gets its ID the first time a plan names it; an
+  assignment typed into the gradebook gets one when it is made. Renaming the work or assignment
+  later does **not** change the ID, because files are already filed under it. A teacher can change
+  one (the work's edit dialog on the plan page, *Assignment ID*), and the gradebook follows; work
+  already filed under the old ID is not moved. Anything that existed before IDs did is given one
+  when the server starts (`backfillAssignmentCodes`, safe to repeat).
+- **Where it is stored.** `PlanWork.code` (unique in the class), `Assignment.code` (the plan's, for
+  work the plan made; unique in a gradebook), `CourseSection.idCode`, and on each hand-in
+  `DropboxSubmission.assignmentCode`, which is kept even if the assignment is later deleted.
+- **Where it shows, and where it never does.** Teachers and administrators see it after each piece
+  of work on the plan page, in the **Work in this class** list, in the assignment editor, on the
+  Homework screen and in the dropbox email, and in the Word copy of the plan (`[2627_Alg2_5.1_Exercises]`
+  after the work, with "Teacher copy" in the footer; the download dialog has *Show assignment IDs*,
+  ticked, and `?ids=0` leaves them off a copy to hand out). **Students and families never receive
+  it**: `loadPlan` returns no ID unless the caller asks for one, only the staff plan screens ask,
+  and the public dropbox page lists assignments by name and date only.
+- **Offline.** `npm run plan:ids -- file.plan.json` (add `--csv`, or `--class Alg2` to use another
+  class part) lists the IDs a plan file will get when it is imported, with assigned and due days.
+  It uses the same rules as the app, so it agrees until somebody changes an ID in the app; the app
+  is the record.
+
 ## Reports
 
 The **Reports** screen (and a spreadsheet of each) for everyone, scoped to what the
@@ -763,10 +802,24 @@ own tables.
   trap: anything that fills it gets a success page and nothing is stored. On top of
   that, 15 hand-ins per hour per address. This stops scripts, not someone driving a
   real browser; a CAPTCHA (e.g. Cloudflare Turnstile) would be the next step.
-- **S3 layout:** `<class>/<yyyy-mm-dd>/<submission id>/<n>-<filename>` in the bucket
-  `dia-homework-dropbox-459779212381` (AWS account DIA, us-east-2, public access
-  blocked, encrypted). Every submission is also recorded in `DropboxSubmission`
-  (`notifiedAt` stays empty if the email failed, so nothing is lost).
+- **S3 layout:** `<class>/<assignment ID>/<student>/<yyyy-mm-dd>_<submission id>/<n>-<filename>`
+  in the bucket `dia-homework-dropbox-459779212381` (AWS account DIA, us-east-2, public access
+  blocked, encrypted), so the scans of one assignment sit together. Work handed in as "Something
+  else…" goes under `unfiled` in place of the ID. `<student>` is the typed name folded to lower case
+  with dashes. Every submission is also recorded in `DropboxSubmission` with the ID it was filed
+  under (`assignmentCode`; `notifiedAt` stays empty if the email failed, so nothing is lost). Older
+  submissions keep their old `<class>/<date>/<id>` keys.
+- **Names are typed, and must match exactly.** The page is public, so it cannot offer a roster
+  without exposing the children's names; the student types their name. The server then looks for
+  exactly one child enrolled in that class whose "First Last", "Preferred Last" or "Last, First"
+  equals it, ignoring capitals, accents, spacing and punctuation and nothing else ("Joe" is not
+  "Joseph", "Stewart" is not "Stuart"). A match is stored on the submission (`studentId`); a
+  miss leaves it empty, shows **Not on the class list** beside the name on the Homework screen
+  and says so in the teacher's email. The student is never told which happened, so the page
+  cannot be used to test whether a name is on a roster. How to do better for children with no
+  email of their own, or work scanned in by the teacher, is the first item in `docs/TODO.md`.
+- **What the dropdown offers.** A class's published homework that has been assigned (not a test or a
+  final, not before its assigned day), newest due date first, then "Something else…".
 - **Limits:** 12 files, 20 MB each, 60 MB per submission; photo, PDF and common
   document types only (the stored content type comes from the extension, not the
   browser); 15 submissions per hour per IP address.

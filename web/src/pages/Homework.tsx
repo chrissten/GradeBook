@@ -14,7 +14,11 @@ interface Submission {
   classId: string;
   className: string;
   assignmentId: string | null;
+  /// The assignment's ID as it was when the work was handed in.
+  assignmentCode: string | null;
   studentName: string;
+  /// Whether the typed name was exactly a child enrolled in the class.
+  studentMatched: boolean;
   assignment: string | null;
   note: string | null;
   files: HomeworkFile[];
@@ -24,7 +28,7 @@ interface Submission {
 
 interface HomeworkResponse {
   classes: { id: string; name: string }[];
-  assignment: { id: string; name: string } | null;
+  assignment: { id: string; name: string; code: string | null } | null;
   submissions: Submission[];
   hasMore: boolean;
   openCount: number;
@@ -242,11 +246,27 @@ Its files are removed too, and this cannot be undone. ` +
                       })}
                     </div>
                   </td>
-                  <td>{submission.studentName}</td>
+                  <td>
+                    {submission.studentName}
+                    {!submission.studentMatched && (
+                      <div
+                        className="small"
+                        style={{ color: "var(--error, #b42318)" }}
+                        title="Names are typed on a public page and must match the class list exactly (capitals and spacing aside)."
+                      >
+                        Not on the class list
+                      </div>
+                    )}
+                  </td>
                   <td>
                     {submission.className}
                     {submission.assignment && (
                       <div className="small muted">{submission.assignment}</div>
+                    )}
+                    {submission.assignmentCode && (
+                      <div className="small muted" style={{ fontFamily: "ui-monospace, monospace" }}>
+                        {submission.assignmentCode}
+                      </div>
                     )}
                     {submission.note && (
                       <div className="small muted" style={{ whiteSpace: "pre-wrap" }}>

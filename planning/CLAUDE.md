@@ -15,7 +15,7 @@ fall plan left off, and what to ask Chris before drafting.
 
 - **Stay offline.** Do not run `railway`, `ssh`, `curl`, the browser, or any command that reaches the
   running app or its database. Do not run `npm run plan:load` or `plan:export` (they use a database).
-  `npm run plan:check`, `plan:schema` and `plan:calendar` are safe: they read files only.
+  `npm run plan:check`, `plan:ids`, `plan:schema` and `plan:calendar` are safe: they read files only.
 - **Write only inside `planning/`** unless Chris asks otherwise. Drafts go in `work/`. Do not edit the
   examples or the calendar by hand.
 - **Do not invent curriculum.** Chapter titles, lesson numbers, page ranges and problem numbers come

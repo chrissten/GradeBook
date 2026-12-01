@@ -38,6 +38,9 @@ export interface PlanExportInput {
   asOf: string;
   /// Every date the plan screen would show, in order, as from `loadPlan`.
   days: PlanDayView[];
+  /// Put each piece of work's assignment ID after its name. For a teacher's copy; the copy handed
+  /// to students and families leaves them off so they are not confused by them.
+  showCodes?: boolean;
 }
 
 export interface PlanWeek {
@@ -148,11 +151,12 @@ const PAGE_WIDTH = 15840 - 2 * 720; // US Letter, landscape, half-inch margins, 
 const border = { style: BorderStyle.SINGLE, size: 4, color: RULE };
 const borders = { top: border, bottom: border, left: border, right: border };
 
-function itemParagraphs(item: PlanItemView): Paragraph[] {
+function itemParagraphs(item: PlanItemView, showCodes: boolean): Paragraph[] {
   const line = describeItem(item);
   const runs = [new TextRun({ text: `${line.label}: `, bold: true }), new TextRun(line.title)];
   if (line.scope) runs.push(new TextRun({ text: ` — ${line.scope}`, color: MUTED }));
   if (line.size) runs.push(new TextRun({ text: ` (${line.size})`, color: MUTED }));
+  if (showCodes && item.work?.code) runs.push(new TextRun({ text: `  [${item.work.code}]`, color: MUTED, size: 18 }));
   return [
     new Paragraph({ children: runs, spacing: { before: 60, after: 30 } }),
     ...line.notes.map(
@@ -166,7 +170,7 @@ function itemParagraphs(item: PlanItemView): Paragraph[] {
   ];
 }
 
-function dayCells(day: PlanDayView, width: number): { head: TableCell; body: TableCell } {
+function dayCells(day: PlanDayView, width: number, showCodes: boolean): { head: TableCell; body: TableCell } {
   const head = new TableCell({
     width: { size: width, type: WidthType.DXA },
     borders,
@@ -192,7 +196,7 @@ function dayCells(day: PlanDayView, width: number): { head: TableCell; body: Tab
       }),
     );
   }
-  for (const item of day.items) children.push(...itemParagraphs(item));
+  for (const item of day.items) children.push(...itemParagraphs(item, showCodes));
   if (children.length === 0) children.push(new Paragraph({ children: [] }));
 
   const body = new TableCell({
@@ -214,7 +218,7 @@ function weekBlock(input: PlanExportInput, week: PlanWeek, first: boolean): (Par
       : `  ·  ${input.teachers.length === 1 ? "Teacher" : "Teachers"}: ${input.teachers.join(", ")}`;
 
   const width = Math.floor(PAGE_WIDTH / week.days.length);
-  const cells = week.days.map((day) => dayCells(day, width));
+  const cells = week.days.map((day) => dayCells(day, width, input.showCodes === true));
   return [
     new Paragraph({
       children: [new TextRun({ text: heading, bold: true, size: 40, font: "Cambria", color: HEADING })],
@@ -274,7 +278,7 @@ export async function planToDocx(input: PlanExportInput): Promise<{ buffer: Buff
                   new TextRun({
                     color: MUTED,
                     size: 17,
-                    children: [`Lesson plan as of ${longDate(input.asOf)}  ·  Page `, PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES],
+                    children: [`${input.showCodes ? "Teacher copy, assignment IDs in [brackets]  ·  " : ""}Lesson plan as of ${longDate(input.asOf)}  ·  Page `, PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES],
                   }),
                 ],
               }),

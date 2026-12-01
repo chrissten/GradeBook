@@ -6,6 +6,7 @@ import { errorSchema, idParam } from "../lib/http.js";
 import { serializeCategory, serializeGradebook } from "../lib/serialize.js";
 import { requireAdmin, requireGradebook, requireSection, sectionIdsForTeacher, studentIdsForFamily } from "../lib/access.js";
 import { copyGradebookContents } from "../lib/copy.js";
+import { fillAssignmentCodesQuietly } from "../lib/assignmentCodeDb.js";
 import { PLAN_CATEGORIES, roleForCategory, syncPlanGradebooks } from "../lib/planGradebook.js";
 import { weightWarning } from "../lib/grades.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
@@ -243,6 +244,7 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
       });
 
       const synced = rest.followsPlan && classId ? await syncPlanGradebooks(classId) : null;
+      await fillAssignmentCodesQuietly(classId, request.log);
       return reply
         .code(201)
         .send({ gradebook: serializeGradebook(gradebook), copied, synced });
@@ -389,7 +391,7 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
       const target = await requireGradebook(request.caller, request.params.id, { write: true });
       await requireGradebook(request.caller, request.body.sourceGradebookId);
 
-      return prisma.$transaction((tx) =>
+      const copied = await prisma.$transaction((tx) =>
         copyGradebookContents(tx, {
           sourceId: request.body.sourceGradebookId,
           targetId: target.id,
@@ -399,6 +401,8 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
           shiftDueDatesByDays: request.body.shiftDueDatesByDays,
         }),
       );
+      await fillAssignmentCodesQuietly(target.sectionId, request.log);
+      return copied;
     },
   );
 

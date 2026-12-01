@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { prisma } from "../lib/prisma.js";
+import { fillAssignmentCodesQuietly } from "../lib/assignmentCodeDb.js";
 import { FAMILY_VISIBLE_ASSIGNMENT } from "../lib/visibility.js";
 import { errorSchema, idParam } from "../lib/http.js";
 import { serializeAssignment } from "../lib/serialize.js";
@@ -27,6 +28,8 @@ const assignmentSchema = z.object({
   copiedFromId: z.string().nullable(),
   fromPlan: z.boolean(),
   planWorkId: z.string().nullable(),
+  /// The assignment's ID, such as 2627_Alg2_5.1_Exercises.
+  code: z.string().nullable(),
   scoreCount: z.number().nullable(),
   homeworkCount: z.number().nullable(),
 });
@@ -86,7 +89,7 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
         orderBy: [{ dueOn: "asc" }, { position: "asc" }, { createdAt: "asc" }],
       });
 
-      return { assignments: assignments.map(serializeAssignment) };
+      return { assignments: assignments.map((a) => serializeAssignment(a, { withCode: true })) };
     },
   );
 
@@ -117,8 +120,13 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
         },
         include: { _count: { select: { scores: true } } },
       });
+      await fillAssignmentCodesQuietly(gradebook.sectionId, request.log);
+      const fresh = await prisma.assignment.findUniqueOrThrow({
+        where: { id: assignment.id },
+        include: { _count: { select: { scores: true } } },
+      });
 
-      return reply.code(201).send(serializeAssignment(assignment));
+      return reply.code(201).send(serializeAssignment(fresh, { withCode: true }));
     },
   );
 
@@ -207,8 +215,14 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
         return { made, created };
       });
 
+      await fillAssignmentCodesQuietly(gradebook.sectionId, request.log);
+      const made = await prisma.assignment.findMany({
+        where: { id: { in: result.made.map((a) => a.id) } },
+        include: { _count: { select: { scores: true } } },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      });
       return reply.code(201).send({
-        assignments: result.made.map(serializeAssignment),
+        assignments: made.map((a) => serializeAssignment(a, { withCode: true })),
         categoriesCreated: result.created,
       });
     },
@@ -251,7 +265,7 @@ export const assignmentRoutes: FastifyPluginAsyncZod = async (app) => {
         },
         include: { _count: { select: { scores: true } } },
       });
-      return serializeAssignment(updated);
+      return serializeAssignment(updated, { withCode: true });
     },
   );
 
