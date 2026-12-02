@@ -76,15 +76,19 @@ export function ClassDetail() {
               Edit class
             </button>
           )}
-          <button onClick={() => setCreating(true)}>New gradebook</button>
+          {data.gradebooks.length === 0 && <button onClick={() => setCreating(true)}>Set up the gradebook</button>}
         </div>
       </div>
 
       <div className="card">
-        <h2>Gradebooks</h2>
+        <h2>Gradebook</h2>
+        <div className="small muted" style={{ marginBottom: 8 }}>
+          A class runs for the whole year and has one gradebook. Inside it, choose a week, a quarter, a semester or
+          the whole year to see just that part.
+        </div>
         {data.gradebooks.length === 0 ? (
           <div className="small muted">
-            None yet. A new gradebook can start empty, or be preloaded from a template or last
+            None yet. It can start empty, or be preloaded from a template or last
             year&rsquo;s class — categories, weights and assignments come across, marks never do.
           </div>
         ) : (
@@ -92,7 +96,7 @@ export function ClassDetail() {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Term</th>
+                <th>Covers</th>
                 <th className="num">Assignments</th>
                 <th>Families</th>
                 <th />
@@ -104,7 +108,7 @@ export function ClassDetail() {
                   <td>
                     <Link to={`/gradebooks/${gradebook.id}`}>{gradebook.name}</Link>
                   </td>
-                  <td className="muted">{gradebook.termName ?? "—"}</td>
+                  <td className="muted">{gradebook.termName ?? "The whole year"}</td>
                   <td className="num">{gradebook.assignmentCount ?? 0}</td>
                   <td>
                     <span className="chip">
@@ -169,7 +173,6 @@ export function ClassDetail() {
         <NewGradebookDialog
           classId={classId!}
           className={data.schoolClass.name}
-          terms={data.terms}
           sources={data.sources}
           onClose={() => setCreating(false)}
           onCreated={reload}
@@ -622,26 +625,20 @@ function TeachersCard({
 function NewGradebookDialog({
   classId,
   className,
-  terms,
   sources,
   onClose,
   onCreated,
 }: {
   classId: string;
   className: string;
-  terms: Term[];
   sources: Gradebook[];
   onClose: () => void;
   onCreated: () => void;
 }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const currentTerm = terms.find((t) => t.isCurrent) ?? terms[0];
-
-  const [name, setName] = useState(
-    currentTerm ? `${className} — ${currentTerm.name}` : className,
-  );
-  const [termId, setTermId] = useState(currentTerm?.id ?? "");
+  // A class has one gradebook, for the whole year: no term, and the class's own name.
+  const [name, setName] = useState(className);
   const [copyFromId, setCopyFromId] = useState("");
   const [copyAssignments, setCopyAssignments] = useState(true);
   const [shiftDays, setShiftDays] = useState("");
@@ -678,7 +675,6 @@ function NewGradebookDialog({
           body: {
             name,
             classId,
-            termId: termId || undefined,
             copyFromId: copyFromId || undefined,
             copyAssignments,
             shiftDueDatesByDays: shiftDays === "" ? undefined : Number(shiftDays),
@@ -727,17 +723,6 @@ function NewGradebookDialog({
 
         <Field label="Name">
           <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
-        </Field>
-
-        <Field label="Term">
-          <select value={termId} onChange={(e) => setTermId(e.target.value)}>
-            <option value="">No term</option>
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>
-                {term.name}
-              </option>
-            ))}
-          </select>
         </Field>
 
         <label className="row" style={{ gap: 8, marginBottom: 4, alignItems: "flex-start" }}>

@@ -1,4 +1,5 @@
 import { prisma } from "./prisma.js";
+import { periodDates, type Period } from "./period.js";
 import { FAMILY_VISIBLE_ASSIGNMENT } from "./visibility.js";
 import { calculateStudentGrade, type StudentGrade } from "./grades.js";
 import {
@@ -14,13 +15,17 @@ export interface GridOptions {
   onlyStudentIds?: string[];
   /// Families never see drafts, and drafts count for nothing either way.
   publishedOnly?: boolean;
+  /// Only the work due in this stretch of the year (a week, a quarter, a semester). Work with no
+  /// due date belongs to no stretch, so it shows only when no period is asked for. Marks and
+  /// grades add up over what is shown.
+  period?: Period;
 }
 
 /// One read of everything a gradebook screen needs: roster, assignments, marks,
 /// and the grade each of those adds up to. The grid is the screen teachers live
 /// in, so it is assembled in a single pass rather than a request per cell.
 export async function loadGrid(options: GridOptions) {
-  const { gradebookId, onlyStudentIds, publishedOnly } = options;
+  const { gradebookId, onlyStudentIds, publishedOnly, period } = options;
 
   const gradebook = await prisma.gradebook.findUniqueOrThrow({
     where: { id: gradebookId },
@@ -34,6 +39,7 @@ export async function loadGrid(options: GridOptions) {
     prisma.assignment.findMany({
       where: {
         gradebookId,
+        ...(period ? { dueOn: periodDates(period) } : {}),
         ...(publishedOnly ? FAMILY_VISIBLE_ASSIGNMENT : { status: { in: ["DRAFT", "PUBLISHED"] as const } }),
       },
       include: {

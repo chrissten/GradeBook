@@ -7,6 +7,7 @@ import {
   type Caller,
 } from "./access.js";
 import { loadGrid } from "./grid.js";
+import { periodDates, termPeriod, termWhere, type Period } from "./period.js";
 import { forbidden } from "./errors.js";
 
 /* The data behind every report. Each finder here decides, once, what a given
@@ -70,8 +71,10 @@ export async function findSpecialMarks(
     schoolId: caller.schoolId,
     isTemplate: false,
     sectionId: filters.classId ?? { not: null },
-    termId: filters.termId,
+    ...termWhere(filters.termId),
   };
+  // A year-long gradebook is narrowed to the term by due date; one tied to a term is not.
+  const period = await termPeriod(filters.termId);
   let studentScope: string[] | undefined;
 
   if (isFamily(caller)) {
@@ -98,7 +101,12 @@ export async function findSpecialMarks(
   const scores = await prisma.score.findMany({
     where: {
       code: { schoolId: caller.schoolId, code: { in: codes } },
-      assignment: { status: "PUBLISHED", ...(isFamily(caller) ? { hiddenByPlan: false } : {}), gradebook: gradebookScope },
+      assignment: {
+        status: "PUBLISHED",
+        ...(isFamily(caller) ? { hiddenByPlan: false } : {}),
+        gradebook: gradebookScope,
+        ...(period ? { OR: [{ gradebook: { termId: { not: null } } }, { dueOn: periodDates(period) }] } : {}),
+      },
       student: { isActive: true },
       ...(studentScope ? { studentId: { in: studentScope } } : {}),
     },
@@ -330,13 +338,14 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 /// by the gradebook's weights, and the class average on each assignment.
 export async function buildGradebookReport(
   gradebookId: string,
-  options: { onlyStudentIds?: string[]; publishedOnly?: boolean } = {},
+  options: { onlyStudentIds?: string[]; publishedOnly?: boolean; period?: Period } = {},
 ): Promise<GradebookReport> {
   const [grid, gradebook] = await Promise.all([
     loadGrid({
       gradebookId,
       onlyStudentIds: options.onlyStudentIds,
       publishedOnly: options.publishedOnly,
+      period: options.period,
     }),
     prisma.gradebook.findUniqueOrThrow({
       where: { id: gradebookId },

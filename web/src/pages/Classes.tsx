@@ -126,8 +126,8 @@ export function Classes() {
                     <dd>{schoolClass.period}</dd>
                   </>
                 )}
-                <dt>Term</dt>
-                <dd>{primary?.termName ?? "—"}</dd>
+                <dt>Covers</dt>
+                <dd>{books.length > 1 ? `${books.length} gradebooks` : (primary?.termName ?? "The whole year")}</dd>
                 <dt>Grade method</dt>
                 <dd>
                   {primary
@@ -139,10 +139,16 @@ export function Classes() {
               </dl>
 
               {primary ? (
-                <div className="subject-counts">
-                  <span className="good">{published} published</span>
-                  <span>{books.length - published} unpublished</span>
-                </div>
+                books.length === 1 ? (
+                  <div className="subject-counts">
+                    {published === 1 ? <span className="good">Grades published to families</span> : <span>Not published to families</span>}
+                  </div>
+                ) : (
+                  <div className="subject-counts">
+                    <span className="good">{published} published</span>
+                    <span>{books.length - published} unpublished</span>
+                  </div>
+                )
               ) : (
                 <div className="small muted">No gradebook yet.</div>
               )}

@@ -9,6 +9,7 @@ import {
   studentIdsForFamily,
 } from "../lib/access.js";
 import { loadGrid } from "../lib/grid.js";
+import { periodForBook, termPeriod, termWhere } from "../lib/period.js";
 import { forbidden, notFound } from "../lib/errors.js";
 import {
   dateText,
@@ -222,7 +223,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
                 gradebooks: {
                   where: {
                     isTemplate: false,
-                    termId: request.query.termId,
+                    ...termWhere(request.query.termId),
                     ...(publishedOnly ? { publishGrades: true } : {}),
                   },
                   include: { term: true },
@@ -233,6 +234,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
       ]);
 
+      const period = await termPeriod(request.query.termId);
       const classes = enrollments.flatMap((enrollment) =>
         enrollment.section.gradebooks.map((gradebook) => ({ enrollment, gradebook })),
       );
@@ -299,6 +301,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
           gradebookId: gradebook.id,
           onlyStudentIds: [student.id],
           publishedOnly,
+          period: periodForBook(gradebook, period),
         });
         const row = grid.rows[0];
         if (!row) continue;

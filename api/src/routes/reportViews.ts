@@ -12,6 +12,7 @@ import {
   studentIdsForFamily,
 } from "../lib/access.js";
 import { forbidden, notFound } from "../lib/errors.js";
+import { periodForBook, termPeriod, termWhere } from "../lib/period.js";
 import {
   SPECIAL_CODES,
   buildGradebookReport,
@@ -464,7 +465,7 @@ export const reportViewRoutes: FastifyPluginAsyncZod = async (app) => {
       where: {
         schoolId: caller.schoolId,
         isTemplate: false,
-        termId,
+        ...termWhere(termId),
         ...(publishedOnly ? { publishGrades: true } : {}),
         section: {
           ...(sectionFilter ? { id: sectionFilter } : {}),
@@ -475,11 +476,13 @@ export const reportViewRoutes: FastifyPluginAsyncZod = async (app) => {
       orderBy: [{ term: { startDate: "desc" } }, { name: "asc" }],
     });
 
+    const period = await termPeriod(termId);
     const classes = [];
     for (const gradebook of gradebooks) {
       const report = await buildGradebookReport(gradebook.id, {
         onlyStudentIds: [studentId],
         publishedOnly,
+        period: periodForBook(gradebook, period),
       });
       const row = report.rows[0];
       if (!row) continue;

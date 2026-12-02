@@ -13,6 +13,7 @@ import {
   studentIdsForFamily,
 } from "../lib/access.js";
 import { loadGrid } from "../lib/grid.js";
+import { DAY_PATTERN, periodFrom } from "../lib/period.js";
 import { writeScores } from "../lib/scores.js";
 import { notFound } from "../lib/errors.js";
 
@@ -68,6 +69,10 @@ export const scoreRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: "The grid: roster, assignments, every mark, and the grade each adds up to",
         security: [{ bearerAuth: [] }],
         params: idParam,
+        querystring: z.object({
+          from: z.string().regex(DAY_PATTERN).optional(),
+          to: z.string().regex(DAY_PATTERN).optional(),
+        }),
         response: { 200: gridSchema, 403: errorSchema, 404: errorSchema },
       },
     },
@@ -82,6 +87,8 @@ export const scoreRoutes: FastifyPluginAsyncZod = async (app) => {
         gradebookId: gradebook.id,
         publishedOnly: family,
         onlyStudentIds: family ? await studentIdsForFamily(request.caller) : undefined,
+        // `from` and `to` narrow the grid to the work due in a week, quarter or semester.
+        period: periodFrom(request.query.from, request.query.to),
       });
     },
   );

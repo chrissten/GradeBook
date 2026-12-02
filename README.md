@@ -553,6 +553,33 @@ queue is then one indexed read rather than a join across every mark in the schoo
 With `SEND_EMAIL` not set to `true` the email is written to the log instead of sent, so
 a development run never mails a parent and a misconfigured deploy fails loudly.
 
+## One gradebook per class, for the whole year
+
+A class runs for the whole school year, so it has **one gradebook**, not one per term. The
+Classes screen shows one tile per class, and the tile opens that gradebook. A week, a quarter, a
+semester or the whole year is a way of *looking at* it, chosen with the **Week / Quarter /
+Semester / Whole year** buttons on the gradebook and on the lesson plan.
+
+- The filter works on the date the work is **due**. The gradebook grid shows only that work, and
+  the grades add up over just that work (a quarter's grade, a semester's grade, the year's).
+  Work with no due date shows only under "Whole year". The API takes `?from=YYYY-MM-DD&to=YYYY-MM-DD`
+  on `GET /gradebooks/:id/grid`.
+- **Which quarters and semesters exist** comes from Settings → Terms (an administrator adds them,
+  with their dates). A term is a quarter or a semester by its name (or, failing that, by how long it
+  runs). A term is only a set of dates now: it no longer owns a gradebook.
+- The lesson plan has the same four buttons. A week shows the day cards with the previous / next
+  buttons; a quarter, a semester or the year lists every week in it, each under its own heading. The
+  "Work in this class" list follows the choice too.
+- A report, a family screen or an export "for a term" finds the year-long gradebook and narrows it
+  to the term's dates (`api/src/lib/period.ts`), so those still work.
+- A class cannot be given a second gradebook (the API refuses it). A **template** is unaffected.
+- A class set up with a Fall and a Spring gradebook is folded into one by
+  `npm run gradebooks:merge` in `api/` (it only reports until `--write` is added; `--class "Name"`
+  does one class). The gradebook with the most work is kept, and its assignments, marks, final
+  grades and import history move into it. A category the kept one lacks comes across with no
+  weight, so nobody's grade moves until the teacher gives it one. The emptied gradebooks are
+  deleted. A class with a single gradebook is left alone.
+
 ## Preloading and copying
 
 A **template is a gradebook** with `isTemplate` set: categories and assignments,

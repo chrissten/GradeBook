@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, download } from "../api/client";
-import type { Assignment, Category, GradeCode, Gradebook, Grid, Score } from "../api/types";
+import type { Assignment, Category, GradeCode, Gradebook, Grid, Score, Term } from "../api/types";
+import { periodQuery, resolvePeriod, type PeriodChoice } from "../api/periods";
+import { PeriodPicker } from "../components/PeriodPicker";
 import { Dialog, Field, Spinner, errorMessage, percent, useToast } from "../components/common";
 import { useAuth } from "../auth/AuthContext";
 import { accessFor } from "../auth/roles";
@@ -99,6 +101,11 @@ export function GradebookGrid() {
   const [codes, setCodes] = useState<GradeCode[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /// A class is one gradebook for the whole year; this chooses how much of it to look at.
+  const [choice, setChoice] = useState<PeriodChoice>({ scope: "year" });
+  const [terms, setTerms] = useState<Term[]>([]);
+  const period = resolvePeriod(choice, terms);
+  const gridUrl = `/gradebooks/${gradebookId}/grid${periodQuery(period) ? `?${periodQuery(period)}` : ""}`;
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Record<string, "saving" | "error">>({});
@@ -115,13 +122,15 @@ export function GradebookGrid() {
 
   const load = useCallback(async () => {
     try {
-      const [detail, gridData, codeData] = await Promise.all([
+      const [detail, gridData, codeData, termData] = await Promise.all([
         api<{ gradebook: Gradebook; categories: Category[]; weightWarning: string | null }>(
           `/gradebooks/${gradebookId}`,
         ),
-        api<Grid>(`/gradebooks/${gradebookId}/grid`),
+        api<Grid>(gridUrl),
         api<{ codes: GradeCode[] }>("/codes"),
+        api<{ terms: Term[] }>("/terms").catch(() => ({ terms: [] as Term[] })),
       ]);
+      setTerms(termData.terms);
       setGradebook(detail.gradebook);
       setCategories(detail.categories);
       setGrid(gridData);
@@ -132,7 +141,7 @@ export function GradebookGrid() {
     } finally {
       setLoading(false);
     }
-  }, [gradebookId]);
+  }, [gradebookId, gridUrl]);
 
   useEffect(() => {
     void load();
@@ -144,11 +153,11 @@ export function GradebookGrid() {
   const scheduleRefresh = useCallback(() => {
     if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
     refreshTimer.current = window.setTimeout(() => {
-      api<Grid>(`/gradebooks/${gradebookId}/grid`)
+      api<Grid>(gridUrl)
         .then(setGrid)
         .catch(() => {});
     }, 700);
-  }, [gradebookId]);
+  }, [gridUrl]);
 
   const scoreMap = useMemo(() => {
     const map = new Map<string, Score>();
@@ -315,7 +324,7 @@ export function GradebookGrid() {
           </div>
           <h1>{gradebook.name}</h1>
           <div className="small muted">
-            {grid.rows.length} students · {grid.assignments.length} assignments ·{" "}
+            {grid.rows.length} students · {grid.assignments.length} assignments{period.scope === "year" ? "" : ` in ${period.label}`} ·{" "}
             {gradebook.gradingMode === "WEIGHTED_CATEGORIES"
               ? categories.map((c) => `${c.name} ${c.weight}%`).join(" · ")
               : "Total points"}
@@ -346,6 +355,16 @@ export function GradebookGrid() {
             Set up
           </Link>
         </div>
+      </div>
+
+      <div className="card" style={{ padding: "10px 14px" }}>
+        <PeriodPicker value={choice} terms={terms} onChange={setChoice} />
+        {period.scope !== "year" && (
+          <div className="small muted" style={{ marginTop: 6 }}>
+            Showing only the work due in this stretch, and the grades add up over just that work. Work with no due date shows under
+            the whole year.
+          </div>
+        )}
       </div>
 
       <div className="legend">

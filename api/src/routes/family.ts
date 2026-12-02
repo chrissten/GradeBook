@@ -6,6 +6,7 @@ import { gradeSchema, studentSchema } from "../lib/schemas.js";
 import { serializeStudent } from "../lib/serialize.js";
 import { studentIdsForFamily, worksOnSection } from "../lib/access.js";
 import { loadGrid } from "../lib/grid.js";
+import { periodForBook, termPeriod, termWhere } from "../lib/period.js";
 import { badRequest, forbidden } from "../lib/errors.js";
 import { addDays } from "../lib/calendar.js";
 import { parseDay } from "../lib/attendance.js";
@@ -63,6 +64,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
         orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       });
 
+      const period = await termPeriod(request.query.termId);
       const out = [];
       for (const student of students) {
         const gradebooks = await prisma.gradebook.findMany({
@@ -70,7 +72,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
             schoolId: request.caller.schoolId,
             publishGrades: true,
             isTemplate: false,
-            termId: request.query.termId,
+            ...termWhere(request.query.termId),
             section: { enrollments: { some: { studentId: student.id, droppedOn: null } } },
           },
           include: {
@@ -85,6 +87,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
             gradebookId: gradebook.id,
             onlyStudentIds: [student.id],
             publishedOnly: true,
+            period: periodForBook(gradebook, period),
           });
           const row = grid.rows[0];
           if (!row) continue;

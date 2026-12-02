@@ -7,6 +7,31 @@ Who asked for each feature, and whether they have signed it off, is recorded in
 [`CHANGELOG.md`](../CHANGELOG.md). When a wishlist item below changes status, update
 that file too.
 
+## One gradebook per class, for the year *(raised 2026-12-01 by Chris Stehno; BUILT 2026-12-01)*
+
+"A class is for the whole year; terms should not show as separate tiles. Inside the class, filter the
+lesson plan or assignments by week, quarter, semester or the whole year." How it works is in the README
+("One gradebook per class, for the whole year").
+
+**Changes:** `api/src/lib/period.ts` (a period, the term filter helpers), `loadGrid` takes a `period`,
+`GET /gradebooks/:id/grid?from&to`, family / report / export term filters find the year-long gradebook and
+narrow it by due date, `POST /gradebooks` refuses a second gradebook for a class,
+`api/src/lib/mergeGradebooks.ts` + `npm run gradebooks:merge`. Web: `PeriodPicker`, `api/periods.ts`,
+the grid, the lesson plan, the class page ("Gradebook", "Set up the gradebook") and the Classes tile.
+
+**Still open:**
+- Only "Quarter 1", "Fall Semester" and "Spring Semester" exist as terms. Quarters 2 to 4 need adding in
+  Settings → Terms (the quarter dates are not on the printed calendar), or the Quarter button has just Q1.
+- Classes with a single "Quarter 1" gradebook (Logic of English, LS Religion, Science, Language Arts,
+  History, Math with Confidence) were left as they are: their grades are published to families. Fold
+  them into a year gradebook with `--class "Name" --write` once they are ready (it keeps the data).
+- Final grades and remarks are still one per gradebook, i.e. one for the year. A per-quarter or
+  per-semester final grade would need a period on `FinalGrade`.
+- The Pending queue and Homework screen still list work across the whole year; they could take the same
+  period buttons.
+- A term-tied gradebook and a year-long one can co-exist (old data); the period only ever narrows a
+  year-long one.
+
 ## Next up: knowing who handed in what *(raised 2026-12-01 by Chris Stehno)*
 
 Assignment IDs (built 2026-12-01, see "Homework dropbox" below) give every piece of homework one

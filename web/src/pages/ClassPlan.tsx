@@ -21,7 +21,10 @@ import type {
   PlanWorkLine,
   PlanWorkSummary,
   SchoolClass,
+  Term,
 } from "../api/types";
+import { inPeriod, planRange, resolvePeriod, type PeriodChoice } from "../api/periods";
+import { PeriodPicker } from "../components/PeriodPicker";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
 import { typeChip } from "../components/DayTypeChip";
 
@@ -33,6 +36,9 @@ export function ClassPlan() {
   const { classId } = useParams();
   const toast = useToast();
   const [start, setStart] = useState(() => weekStart(today()));
+  /// A class is one thing for the whole year; this chooses how much of its plan is on the screen.
+  /// A week keeps the buttons below; a quarter, a semester or the year lists every week in it.
+  const [choice, setChoice] = useState<PeriodChoice>({ scope: "week" });
   const [editing, setEditing] = useState<string | null>(null);
   const [savedSentences, setSavedSentences] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -46,9 +52,14 @@ export function ClassPlan() {
     async () => (await api<{ classes: SchoolClass[] }>("/classes")).classes.find((c) => c.id === classId) ?? null,
     [classId],
   );
+  const termList = useAsync(() => api<{ terms: Term[] }>("/terms").catch(() => ({ terms: [] as Term[] })), []);
+  const terms = termList.data?.terms ?? [];
+  const period = resolvePeriod(choice, terms);
+  const weekly = period.scope === "week";
+  const range = weekly ? { from: start, to: addDays(start, 6) } : planRange(period, terms);
   const plan = useAsync(
-    () => api<{ days: PlanDay[] }>(`/classes/${classId}/plan?from=${start}&to=${addDays(start, 6)}`),
-    [classId, start],
+    () => api<{ days: PlanDay[] }>(`/classes/${classId}/plan?from=${range.from}&to=${range.to}`),
+    [classId, range.from, range.to],
   );
   const work = useAsync(() => api<{ work: PlanWorkSummary[] }>(`/classes/${classId}/plan/work`), [classId]);
   const sentences = useAsync(() => api<{ snippets: string[] }>("/plan/snippets"), []);
@@ -74,6 +85,20 @@ export function ClassPlan() {
   const published = days.some((d) => d.published);
   const planned = days.some((d) => d.items.length > 0 || d.noClass);
   const workTitles = (work.data?.work ?? []).map((w) => w.title);
+  // The work list follows the same choice: what is assigned or due in it (work with no date only
+  // under the whole year).
+  const weekPeriod = { ...period, from: start, to: addDays(start, 6) };
+  const shownWork = (work.data?.work ?? []).filter((w) =>
+    weekly
+      ? inPeriod(w.assignedOn, weekPeriod) || inPeriod(w.dueOn, weekPeriod)
+      : period.scope === "year" || inPeriod(w.assignedOn, period) || inPeriod(w.dueOn, period),
+  );
+  // Weeks, for a stretch longer than one: each week's school days under its own heading.
+  const weeks = new Map<string, PlanDay[]>();
+  for (const d of days) {
+    const key = weekStart(d.date);
+    weeks.set(key, [...(weeks.get(key) ?? []), d]);
+  }
 
   async function publish(on: boolean, through: boolean) {
     const friday = addDays(start, 5);
@@ -109,27 +134,39 @@ export function ClassPlan() {
           </div>
           <h1>Lesson plan</h1>
           <div className="small muted">
-            {week ? `Week ${week} · ` : ""}
-            {formatRange(addDays(start, 1), addDays(start, 5))}
+            {weekly ? (
+              <>
+                {week ? `Week ${week} · ` : ""}
+                {formatRange(addDays(start, 1), addDays(start, 5))}
+              </>
+            ) : (
+              <>
+                {period.label} · {formatRange(range.from, range.to)}
+              </>
+            )}
           </div>
         </div>
         <div className="row wrap">
-          <button className="secondary" onClick={() => setStart(addDays(start, -7))} aria-label="Previous week">
-            ‹ Previous
-          </button>
-          <button className="secondary" onClick={() => setStart(weekStart(today()))}>
-            This week
-          </button>
-          <button className="secondary" onClick={() => setStart(addDays(start, 7))} aria-label="Next week">
-            Next ›
-          </button>
-          <input
-            type="date"
-            style={{ width: 160 }}
-            aria-label="Go to a date"
-            value={addDays(start, 1)}
-            onChange={(e) => e.target.value && setStart(weekStart(e.target.value))}
-          />
+          {weekly && (
+            <>
+              <button className="secondary" onClick={() => setStart(addDays(start, -7))} aria-label="Previous week">
+                ‹ Previous
+              </button>
+              <button className="secondary" onClick={() => setStart(weekStart(today()))}>
+                This week
+              </button>
+              <button className="secondary" onClick={() => setStart(addDays(start, 7))} aria-label="Next week">
+                Next ›
+              </button>
+              <input
+                type="date"
+                style={{ width: 160 }}
+                aria-label="Go to a date"
+                value={addDays(start, 1)}
+                onChange={(e) => e.target.value && setStart(weekStart(e.target.value))}
+              />
+            </>
+          )}
           <button className="secondary" onClick={() => setImporting(true)}>
             Import plan file
           </button>
@@ -137,6 +174,11 @@ export function ClassPlan() {
         </div>
       </div>
 
+      <div className="card" style={{ padding: "10px 14px" }}>
+        <PeriodPicker value={choice} terms={terms} onChange={setChoice} hideWeekControls />
+      </div>
+
+      {weekly && (
       <div className="card row spread wrap" style={{ gap: 10, alignItems: "center" }}>
         <div>
           <span className={`chip ${published ? "" : "pending"}`}>{published ? "Published to families" : "Draft"}</span>{" "}
@@ -165,39 +207,59 @@ export function ClassPlan() {
           </div>
         )}
       </div>
+      )}
 
-      <div className="plan-days">
-        {days.map((day) =>
-          editing === day.date ? (
-            <DayEditor
-              key={day.date}
-              classId={classId!}
-              day={day}
-              workTitles={workTitles}
-              sentences={sentences.data?.snippets ?? []}
-              onCancel={() => setEditing(null)}
-              onSaved={() => {
-                setEditing(null);
-                refresh();
-              }}
-            />
-          ) : (
-            <DayCard key={day.date} day={day} onEdit={() => setEditing(day.date)} onOpenWork={setEditingWork} />
-          ),
-        )}
-      </div>
+      {[...weeks.entries()].map(([weekKey, weekDays]) => {
+        const weekNumber = weekDays.find((d) => d.week)?.week;
+        return (
+          <div key={weekKey} className="stack" style={{ gap: 8 }}>
+            {!weekly && (
+              <h2 style={{ margin: "12px 0 0" }}>
+                {weekNumber ? `Week ${weekNumber} · ` : ""}
+                {formatRange(addDays(weekKey, 1), addDays(weekKey, 5))}
+              </h2>
+            )}
+            <div className="plan-days">
+              {weekDays.map((day) =>
+                editing === day.date ? (
+                  <DayEditor
+                    key={day.date}
+                    classId={classId!}
+                    day={day}
+                    workTitles={workTitles}
+                    sentences={sentences.data?.snippets ?? []}
+                    onCancel={() => setEditing(null)}
+                    onSaved={() => {
+                      setEditing(null);
+                      refresh();
+                    }}
+                  />
+                ) : (
+                  <DayCard key={day.date} day={day} onEdit={() => setEditing(day.date)} onOpenWork={setEditingWork} />
+                ),
+              )}
+            </div>
+          </div>
+        );
+      })}
 
       <div className="card">
         <div className="row spread">
-          <h2 style={{ margin: 0 }}>Work in this class</h2>
+          <h2 style={{ margin: 0 }}>
+            Work in this class
+            {!(period.scope === "year") && (
+              <span className="small muted"> · {weekly ? `week of ${formatDay(addDays(start, 1))}` : period.label}</span>
+            )}
+          </h2>
           <button className="ghost small" onClick={() => setSavedSentences(true)}>
             My saved sentences
           </button>
         </div>
-        {(work.data?.work.length ?? 0) === 0 ? (
+        {shownWork.length === 0 ? (
           <div className="small muted" style={{ marginTop: 8 }}>
-            Pieces of work appear here once a plan names them. Each is assigned on one day and checked
-            or collected on another.
+            {(work.data?.work.length ?? 0) === 0
+              ? "Pieces of work appear here once a plan names them. Each is assigned on one day and checked or collected on another."
+              : "No work is assigned or due in this stretch. Choose the whole year to see all of it."}
           </div>
         ) : (
           <table className="list" style={{ marginTop: 10 }}>
@@ -212,7 +274,7 @@ export function ClassPlan() {
               </tr>
             </thead>
             <tbody>
-              {work.data?.work.map((w) => (
+              {shownWork.map((w) => (
                 <tr key={w.id} className="clickable" onClick={() => setEditingWork(w)}>
                   <td>{w.title}</td>
                   <td className="small" style={{ fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>

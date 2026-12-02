@@ -17,6 +17,7 @@
     "demo": "tsx scripts/demo.mjs",
     "plan:check": "tsx scripts/plan-check.ts",
     "plan:ids": "tsx scripts/plan-ids.ts",
+    "gradebooks:merge": "tsx scripts/merge-gradebooks.ts",
     "plan:load": "tsx scripts/load-plan.ts",
     "plan:export": "tsx scripts/plan-export.ts",
     "plan:schema": "tsx scripts/plan-schema.ts",

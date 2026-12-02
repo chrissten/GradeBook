@@ -197,6 +197,11 @@ export const gradebookRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       if (classId) await requireSection(caller, classId, { write: true });
       if (rest.isTemplate && rest.isShared) requireAdmin(caller);
+      // A class runs for the whole year and has one gradebook; weeks, quarters and semesters are
+      // views of it, not gradebooks of their own.
+      if (classId && !rest.isTemplate && (await prisma.gradebook.count({ where: { sectionId: classId, isTemplate: false } })) > 0) {
+        throw badRequest("This class already has its gradebook for the year. Choose a week, quarter or semester to look at part of it.");
+      }
 
       if (termId) {
         const term = await prisma.term.findFirst({ where: { id: termId, schoolId: caller.schoolId } });
