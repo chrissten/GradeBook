@@ -213,6 +213,9 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
                   z.object({ id: z.string(), name: z.string(), code: z.string().nullable(), dueOn: z.string().nullable() }),
                 ),
                 students: z.array(z.object({ id: z.string(), name: z.string() })),
+                /// For each student, the assignments already handed in or marked: shown green in the
+                /// assignment list so it is plain what is still unrecorded.
+                recorded: z.record(z.string(), z.array(z.string())),
               }),
             ),
             limits: z.object({ files: z.number(), fileBytes: z.number(), extensions: z.array(z.string()) }),
@@ -248,10 +251,42 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       });
 
+      // What each student has already done: handed work in (through the dropbox or a teacher), or has
+      // a mark that stands for work (points, or a code that is excused or waiting to be marked).
+      // A "missing" or zero code is the opposite, so it does not count.
+      const sectionIds = sections.map((s) => s.id);
+      const [handedIn, marked] = await Promise.all([
+        prisma.dropboxSubmission.findMany({
+          where: { sectionId: { in: sectionIds }, assignmentId: { not: null }, studentId: { not: null } },
+          select: { sectionId: true, studentId: true, assignmentId: true },
+        }),
+        prisma.score.findMany({
+          where: {
+            assignment: { gradebook: { sectionId: { in: sectionIds }, isTemplate: false } },
+            OR: [{ points: { not: null } }, { code: { treatment: { in: ["EXCLUDED", "PENDING"] } } }],
+          },
+          select: { studentId: true, assignmentId: true, assignment: { select: { gradebook: { select: { sectionId: true } } } } },
+        }),
+      ]);
+      const recordedBySection = new Map<string, Map<string, Set<string>>>();
+      const note = (sectionId: string, studentId: string, assignmentId: string) => {
+        const students = recordedBySection.get(sectionId) ?? new Map<string, Set<string>>();
+        students.set(studentId, (students.get(studentId) ?? new Set<string>()).add(assignmentId));
+        recordedBySection.set(sectionId, students);
+      };
+      for (const h of handedIn) if (h.sectionId && h.studentId && h.assignmentId) note(h.sectionId, h.studentId, h.assignmentId);
+      for (const m of marked) {
+        const sectionId = m.assignment.gradebook.sectionId;
+        if (sectionId) note(sectionId, m.studentId, m.assignmentId);
+      }
+
       return {
         limits: { files: LIMITS.files, fileBytes: LIMITS.fileBytes, extensions: ALLOWED_EXTENSIONS },
         classes: sections.map((section) => ({
           id: section.id,
+          recorded: Object.fromEntries(
+            [...(recordedBySection.get(section.id) ?? new Map<string, Set<string>>())].map(([studentId, ids]) => [studentId, [...ids]]),
+          ),
           name: section.name,
           assignments: section.gradebooks
             .flatMap((g) => g.assignments)

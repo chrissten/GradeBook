@@ -332,6 +332,8 @@ interface UploadOptions {
     name: string;
     assignments: { id: string; name: string; code: string | null; dueOn: string | null }[];
     students: { id: string; name: string }[];
+    /// student id -> ids of the assignments already handed in or marked for them
+    recorded: Record<string, string[]>;
   }[];
   limits: { files: number; fileBytes: number; extensions: string[] };
 }
@@ -365,6 +367,9 @@ function HandInDialog({
   const limits = options.data?.limits;
   const chosen = classes.find((c) => c.id === classId) ?? (classes.length === 1 ? classes[0] : undefined);
   const effectiveClass = chosen?.id ?? "";
+  // What this student has already done in this class: those assignments show green.
+  const done = new Set(chosen?.recorded[studentId] ?? []);
+  const alreadyDone = assignmentId !== "" && done.has(assignmentId);
 
   function addFiles(picked: FileList | null) {
     if (!picked) return;
@@ -409,6 +414,7 @@ function HandInDialog({
       setStudentId("");
       setNote("");
       onFiled();
+      options.refresh();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -468,17 +474,6 @@ function HandInDialog({
                 ))}
               </select>
             </Field>
-            <Field label="Assignment" hint="Filed under its ID, so the scans sit with the rest of that assignment.">
-              <select value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)} disabled={!chosen}>
-                <option value="">{chosen && chosen.assignments.length === 0 ? "No assignments in this class" : "Choose an assignment…"}</option>
-                {chosen?.assignments.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                    {a.dueOn ? ` (due ${a.dueOn.slice(5, 10).replace("-", "/")})` : ""}
-                  </option>
-                ))}
-              </select>
-            </Field>
             <Field label="Student">
               <select value={studentId} onChange={(e) => setStudentId(e.target.value)} disabled={!chosen}>
                 <option value="">{chosen && chosen.students.length === 0 ? "No students enrolled yet" : "Choose a student…"}</option>
@@ -489,6 +484,35 @@ function HandInDialog({
                 ))}
               </select>
             </Field>
+            <Field
+              label="Assignment"
+              hint={
+                studentId
+                  ? "Green with a tick: already handed in or marked for this student. The rest are still unrecorded."
+                  : "Choose a student to see which of these they have already handed in or had marked. Filed under its ID, so the scans sit with the rest of that assignment."
+              }
+            >
+              <select value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)} disabled={!chosen}>
+                <option value="">{chosen && chosen.assignments.length === 0 ? "No assignments in this class" : "Choose an assignment…"}</option>
+                {chosen?.assignments.map((a) => (
+                  <option
+                    key={a.id}
+                    value={a.id}
+                    style={done.has(a.id) ? { backgroundColor: "#d7f0dc", color: "#14532d" } : undefined}
+                  >
+                    {done.has(a.id) ? "✓ " : ""}
+                    {a.name}
+                    {a.dueOn ? ` (due ${a.dueOn.slice(5, 10).replace("-", "/")})` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {alreadyDone && (
+              <div className="notice" style={{ marginBottom: 12 }}>
+                This one is already handed in or marked for {chosen?.students.find((s) => s.id === studentId)?.name}. Filing again
+                adds another copy of their work.
+              </div>
+            )}
             <Field
               label="Scans or photos"
               hint={limits ? `Up to ${limits.files} files, ${humanSize(limits.fileBytes)} each. PDFs, photos and documents.` : undefined}

@@ -49,7 +49,9 @@ the gradebook cannot see it. Students can have a sign-in with a login ID and no 
 
 **Options, roughly in order of how much they fix for how little**
 1. **Teacher hand-in on the Homework screen** — **BUILT 2026-12-01** ("Hand in for a student"; README,
-   "Homework dropbox"). Still to do: re-file a submission that landed as "Not on the class list" to
+   "Homework dropbox"). Handed-in or marked work shows green in the assignment list for the chosen
+   student (2026-12-02). Still to do: the same green list for a **signed-in student** (there is no
+   student hand-in screen yet; the public dropbox has no login, so it cannot know who is looking); re-file a submission that landed as "Not on the class list" to
    the right child and assignment (today a teacher deletes and hands it in again). A signed-in teacher picks the
    class, the assignment (from the same dropdown) and a **student from the roster**, then drops in
    the scanned PDFs. Same S3 layout, same ID, `studentId` set with no typing and no name to

@@ -858,7 +858,10 @@ name (`api/src/lib/teacherName.ts`).
 - **Handing in for a student (teachers).** On the **Homework** screen, **Hand in for a student** is for
   scanned paper work, or a child with no email of their own. Pick the class, the assignment and the
   student **from the class list** (nothing to mistype, so the match is certain), add the scans and
-  file it. It is filed exactly like work from the public page, under the assignment's ID, recorded
+  file it. Once a student is chosen, the assignments they have **already handed in or had marked show
+  green with a tick**, so what is still unrecorded is plain (work counts when a hand-in exists, or the
+  mark has points or is excused or waiting; a "missing" or zero mark does not), and picking a green one
+  says so before a second copy is filed. It is filed exactly like work from the public page, under the assignment's ID, recorded
   with the child, and marks the assignment handed in and waiting to be marked; no email is sent, as
   the teacher is the one doing it. The dialog stays open with the class and assignment kept, so a
   stack of scans for one assignment goes in one student after another. A teacher can hand in for

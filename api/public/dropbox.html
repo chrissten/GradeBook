@@ -250,6 +250,17 @@
     const c = classes.find((x) => x.id === cls.value);
     const list = c ? c.assignments : [];
     pick.innerHTML = "";
+    // Nothing picked yet: show where the list will appear, not a free-text box the student would
+    // fill in and that could not be matched to the gradebook.
+    pick.disabled = !c;
+    if (!c) {
+      const wait = document.createElement("option");
+      wait.value = ""; wait.textContent = "Choose a class first…";
+      pick.append(wait);
+      pick.style.display = pickLabel.style.display = "";
+      typed.style.display = typedLabel.style.display = "none";
+      return;
+    }
     if (!list.length) {
       pick.style.display = pickLabel.style.display = "none";
       typed.style.display = typedLabel.style.display = "";
