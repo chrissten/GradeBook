@@ -256,6 +256,7 @@ or removed.
 | Assignment IDs (`2627_Alg2_5.1_Exercises`) on every piece of homework, shown to teachers only (plan, Word copy, gradebook, Homework screen); the dropbox files each hand-in under its ID and matches the typed name to the class list exactly | Asked for by Chris Stehno in conversation: one name to track what is due, who handed it in, where the scans are and what has been graded, across the plan, the gradebook and his scan folders | 2026-12-01 | No |
 | Teacher hand-in on the Homework screen: pick class, assignment and student from the class list and file scans on the student's behalf | Asked for by Chris Stehno in conversation: to upload hand-scanned work and work for students with no email, so it can be graded | 2026-12-01 | No |
 | One gradebook per class for the whole year, with a Week / Quarter / Semester / Whole year filter on the gradebook and the lesson plan; `npm run gradebooks:merge` folds the Fall and Spring gradebooks into it | Asked for by Chris Stehno in conversation: a class is for the whole year, so terms should not appear as separate gradebooks or tiles | 2026-12-01 | No |
+| The dropbox offers a class's work to pick from as soon as its assigned day has come, even while the lesson-plan week is still a draft (it offered nothing, so students typed free text that could not be matched); a **Title** on a teacher's account ("Mr") names them "Mr Stehno" on classes | Asked for by Chris Stehno in conversation | 2026-12-02 | No |
 
 ## Open questions for stakeholders
 

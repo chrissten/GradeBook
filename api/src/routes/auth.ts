@@ -40,6 +40,7 @@ const userSchema = z.object({
   email: z.string(),
   firstName: z.string(),
   lastName: z.string(),
+  honorific: z.string().nullable(),
   name: z.string(),
   role: z.enum(["ADMIN", "TEACHER", "PARENT", "STUDENT"]),
   schoolId: z.string(),

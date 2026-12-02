@@ -9,6 +9,8 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
+  /// "Mr", "Mrs", "Dr"…: how this person is named on classes ("Mr Stehno"). Null means the full name.
+  honorific?: string | null;
   name: string;
   role: Role;
   schoolId: string;

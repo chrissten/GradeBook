@@ -23,6 +23,7 @@ import {
   titleBlock,
   XLSX_MIME,
 } from "../lib/report.js";
+import { teacherName } from "../lib/teacherName.js";
 
 /* Reports: the same numbers the screens show, in a file somebody can keep, print
    or hand to the next school. Each one is scoped exactly like the screen it comes
@@ -64,7 +65,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
       ]);
 
       const teachers = (section?.teachers ?? [])
-        .map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`)
+        .map((t) => teacherName(t.teacher))
         .join(", ");
       const workbook = newWorkbook(school.name);
 
@@ -317,7 +318,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
           gradebook.term?.name ?? "",
           enrollment.section.name,
           enrollment.section.teachers
-            .map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`)
+            .map((t) => teacherName(t.teacher))
             .join(", "),
           percentCell(row.grade.percent),
           row.grade.letter ?? "",
@@ -474,7 +475,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
           section.period ?? "",
           section.room ?? "",
           section.teachers
-            .map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`)
+            .map((t) => teacherName(t.teacher))
             .join(", "),
           section._count.enrollments,
           section.isActive ? "yes" : "no",

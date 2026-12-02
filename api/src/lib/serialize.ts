@@ -22,6 +22,7 @@ export function serializeUser(user: User) {
     email: user.email,
     firstName: user.firstName,
     lastName: user.lastName,
+    honorific: user.honorific,
     name: `${user.firstName} ${user.lastName}`,
     role: user.role,
     schoolId: user.schoolId,

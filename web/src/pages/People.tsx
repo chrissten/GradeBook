@@ -467,6 +467,7 @@ function EditAccountDialog({
 }) {
   const [firstName, setFirstName] = useState(user.firstName);
   const [lastName, setLastName] = useState(user.lastName);
+  const [honorific, setHonorific] = useState(user.honorific ?? "");
   const [username, setUsername] = useState(user.username);
   const [email, setEmail] = useState(user.email);
   const [busy, setBusy] = useState(false);
@@ -479,7 +480,7 @@ function EditAccountDialog({
     try {
       await api(`/users/${user.id}`, {
         method: "PATCH",
-        body: { firstName, lastName, username: username.trim(), email: email.trim() },
+        body: { firstName, lastName, honorific: honorific.trim() || null, username: username.trim(), email: email.trim() },
       });
       onDone();
     } catch (caught) {
@@ -517,6 +518,23 @@ function EditAccountDialog({
             <input value={lastName} onChange={(e) => setLastName(e.target.value)} required />
           </Field>
         </div>
+        <Field
+          label="Title"
+          hint={`How classes name this teacher: "Mr" shows as "Mr ${lastName}". Leave empty to show the full name.`}
+        >
+          <input
+            value={honorific}
+            list="honorifics"
+            maxLength={20}
+            placeholder="Mr, Mrs, Ms, Dr…"
+            onChange={(e) => setHonorific(e.target.value)}
+          />
+          <datalist id="honorifics">
+            {["Mr", "Mrs", "Ms", "Miss", "Dr", "Fr", "Sr", "Br"].map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
+        </Field>
         <Field
           label="Login ID"
           hint="What they sign in with. Changing it means telling them the new one."

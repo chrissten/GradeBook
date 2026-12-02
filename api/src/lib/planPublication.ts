@@ -3,6 +3,7 @@ import { formatDay, parseDay } from "./attendance.js";
 import { addDays, weekStart } from "./calendar.js";
 import { badRequest } from "./errors.js";
 import type { PlanDayView } from "./planDb.js";
+import { teacherName } from "./teacherName.js";
 
 /* Which weeks of a class's plan families may see.
 
@@ -101,7 +102,7 @@ export async function awaitingPublication(
     select: {
       id: true,
       name: true,
-      teachers: { select: { teacher: { select: { firstName: true, lastName: true } } } },
+      teachers: { select: { teacher: { select: { firstName: true, lastName: true, honorific: true } } } },
       planDays: { where: { date: { gte: parseDay(weekStart(today)) } }, select: { date: true } },
       planWeeks: { select: { weekStart: true } },
     },
@@ -117,7 +118,7 @@ export async function awaitingPublication(
     result.push({
       classId: section.id,
       className: section.name,
-      teachers: section.teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`),
+      teachers: section.teachers.map((t) => teacherName(t.teacher)),
       draftWeeks: drafts.length,
       firstWeek: drafts[0]!,
       lastWeek: drafts[drafts.length - 1]!,

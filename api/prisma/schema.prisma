@@ -59,6 +59,8 @@ model User {
   email        String
   firstName    String
   lastName     String
+  /// A title for a teacher's name on classes: "Mr" gives "Mr Stehno". Empty means the full name.
+  honorific    String?
   passwordHash String
   role         Role    @default(TEACHER)
   isActive     Boolean @default(true)

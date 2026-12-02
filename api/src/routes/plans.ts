@@ -20,6 +20,7 @@ import {
   withPublication,
 } from "../lib/planPublication.js";
 import { DOCX_MIME, planFileName, planToDocx, planWeeks } from "../lib/planDocx.js";
+import { teacherName } from "../lib/teacherName.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates are written YYYY-MM-DD");
 const kind = z.enum(PLAN_ITEM_KINDS);
@@ -202,7 +203,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         loadPlan(request.caller.schoolId, section.id, first, last, { codes: showCodes }),
         prisma.sectionTeacher.findMany({
           where: { sectionId: section.id },
-          include: { teacher: { select: { firstName: true, lastName: true } } },
+          include: { teacher: { select: { firstName: true, lastName: true, honorific: true } } },
           orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
         }),
       ]);
@@ -218,7 +219,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const doc = await planToDocx({
         schoolName: school.name,
         className: section.name,
-        teachers: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`),
+        teachers: teachers.map((t) => teacherName(t.teacher)),
         asOf: todayIn(school.timezone),
         days,
         showCodes,
@@ -256,7 +257,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
         loadPlan(request.caller.schoolId, section.id, from, to),
         prisma.sectionTeacher.findMany({
           where: { sectionId: section.id },
-          include: { teacher: { select: { firstName: true, lastName: true } } },
+          include: { teacher: { select: { firstName: true, lastName: true, honorific: true } } },
           orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
         }),
         prisma.schoolYear.findFirst({
@@ -267,7 +268,7 @@ export const planRoutes: FastifyPluginAsyncZod = async (app) => {
       const days = await readable(request.caller, section, loaded, from, to);
       const file = buildPlanFile(days, {
         className: section.name,
-        teacher: teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`).join(", ") || undefined,
+        teacher: teachers.map((t) => teacherName(t.teacher)).join(", ") || undefined,
         schoolYear: year?.name,
       });
       if (file.days.length === 0) {

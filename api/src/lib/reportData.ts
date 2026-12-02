@@ -9,6 +9,7 @@ import {
 import { loadGrid } from "./grid.js";
 import { periodDates, termPeriod, termWhere, type Period } from "./period.js";
 import { forbidden } from "./errors.js";
+import { teacherName } from "./teacherName.js";
 
 /* The data behind every report. Each finder here decides, once, what a given
    caller may see; the routes only format the result (JSON for the screen, a
@@ -150,7 +151,7 @@ export async function findSpecialMarks(
         gradebookName: gradebook.name,
         teacherIds: (section?.teachers ?? []).map((t) => t.teacherId),
         teacherNames: (section?.teachers ?? []).map(
-          (t) => `${t.teacher.firstName} ${t.teacher.lastName}`,
+          (t) => teacherName(t.teacher),
         ),
         assignmentId: s.assignmentId,
         assignmentName: s.assignment.name,
@@ -419,7 +420,7 @@ export async function buildGradebookReport(
     className: gradebook.section?.name ?? gradebook.name,
     termName: gradebook.term?.name ?? null,
     teacherNames: (gradebook.section?.teachers ?? []).map(
-      (t) => `${t.teacher.firstName} ${t.teacher.lastName}`,
+      (t) => teacherName(t.teacher),
     ),
     gradingMode: gradebook.gradingMode,
     categories: grid.categories.map((c) => ({ name: c.name, weight: c.weight })),

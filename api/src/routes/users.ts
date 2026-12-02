@@ -5,6 +5,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { errorSchema, idParam } from "../lib/http.js";
+import { HONORIFIC_MAX } from "../lib/teacherName.js";
 import { serializeStudent, serializeUser } from "../lib/serialize.js";
 import { requireAdmin, requireStaff } from "../lib/access.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
@@ -24,6 +25,7 @@ const userSchema = z.object({
   email: z.string(),
   firstName: z.string(),
   lastName: z.string(),
+  honorific: z.string().nullable(),
   name: z.string(),
   role: roleSchema,
   schoolId: z.string(),
@@ -185,6 +187,8 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
         body: z.object({
           firstName: z.string().min(1).optional(),
           lastName: z.string().min(1).optional(),
+          /// "Mr", "Mrs", "Dr"…: how the person is named on classes. Empty or null clears it.
+          honorific: z.string().trim().max(HONORIFIC_MAX).nullable().optional(),
           role: roleSchema.optional(),
           isActive: z.boolean().optional(),
           /// Changing either is safe: the account is its id, not its email, and
@@ -214,6 +218,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
         ...request.body,
         username: undefined,
         email: undefined,
+        honorific: request.body.honorific === undefined ? undefined : request.body.honorific || null,
       };
       if (request.body.email !== undefined) data.email = request.body.email.toLowerCase();
       if (request.body.username !== undefined) {

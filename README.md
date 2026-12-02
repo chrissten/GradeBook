@@ -789,6 +789,16 @@ files stay in the bucket). It is a single static file, `api/public/dropbox.html`
 and its only API calls are the two public ones below, which touch nothing but their
 own tables.
 
+The assignment list on that page is the class's **published work that has been assigned** (not a
+test or a final), newest due date first. Work the lesson plan made is on the list as soon as its
+assigned day has come, even if that plan week has not been published to families yet; work assigned
+for a later day, or on no day, waits for the plan to be published. A class with nothing to pick falls
+back to a free-text box, which cannot be matched to the gradebook.
+
+A teacher is named on the dropbox, on the family screens and in plan emails and reports by the
+**Title** on their account (People → Edit): "Mr" shows as "Mr Stehno"; with no title it is the full
+name (`api/src/lib/teacherName.ts`).
+
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/v1/dropbox/classes` | The class dropdown: id, class name, teacher names, the class's published assignments, and a form token. Never an email. |

@@ -14,6 +14,7 @@ import { loadPlan } from "../lib/planDb.js";
 import { forFamilies, publishedWeekStarts, withPublication } from "../lib/planPublication.js";
 import { classTodo } from "../lib/planTodo.js";
 import { planDaySchema } from "./plans.js";
+import { teacherName } from "../lib/teacherName.js";
 
 /// What a parent or a student sees. Everything here is read-only and filtered
 /// twice over: to the children this account is entitled to, and to the
@@ -98,7 +99,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
             className: gradebook.section?.name ?? null,
             termName: gradebook.term?.name ?? null,
             teacherNames: (gradebook.section?.teachers ?? []).map(
-              (t) => `${t.teacher.firstName} ${t.teacher.lastName}`,
+              (t) => teacherName(t.teacher),
             ),
             grade: row.grade,
           });
@@ -197,7 +198,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
         classes.push({
           classId: section.id,
           className: section.name,
-          teacherNames: section.teachers.map((t) => `${t.teacher.firstName} ${t.teacher.lastName}`),
+          teacherNames: section.teachers.map((t) => teacherName(t.teacher)),
           canSeeDrafts: sees,
           days: sees ? marked : forFamilies(marked),
         });

@@ -26,7 +26,7 @@ import {
   type StoredFile,
 } from "../lib/dropbox.js";
 import { prisma } from "../lib/prisma.js";
-import { FAMILY_VISIBLE_ASSIGNMENT } from "../lib/visibility.js";
+import { teacherName } from "../lib/teacherName.js";
 import { recipientsForTeachers } from "../lib/addresses.js";
 import { nameKey } from "../lib/assignmentCode.js";
 import { fillAssignmentCodes } from "../lib/assignmentCodeDb.js";
@@ -47,6 +47,19 @@ const fieldsSchema = z.object({
   assignment: z.string().max(150).optional(),
   note: z.string().max(1000).optional(),
 });
+
+/// The work a student may pick on the dropbox: published, not a test or a final, and already
+/// assigned. Work the lesson plan made counts as soon as its assigned day has come, even when the
+/// teacher has not published that plan week to families yet: a student told in class to hand it in
+/// must be able to. (Work assigned on a later day, or on no day, stays hidden until the plan is
+/// published, exactly as for families.)
+function handInWhere(now = new Date()) {
+  return {
+    status: "PUBLISHED" as const,
+    NOT: { category: { planRole: { in: ["TEST", "FINAL"] as ("TEST" | "FINAL")[] } } },
+    OR: [{ hiddenByPlan: false, assignedOn: null }, { assignedOn: { lte: now } }],
+  };
+}
 
 /// The standalone page, served with no login. It lives outside /api so the address
 /// a teacher hands out is simply /dropbox.
@@ -121,18 +134,13 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
           teachers: {
             where: { teacher: { isActive: true } },
             orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
-            select: { teacher: { select: { firstName: true, lastName: true } } },
+            select: { teacher: { select: { firstName: true, lastName: true, honorific: true } } },
           },
           gradebooks: {
             where: { isTemplate: false },
             select: {
               assignments: {
-                where: {
-                  ...FAMILY_VISIBLE_ASSIGNMENT,
-                  // Work to hand in: not a test or a final, and not before the day it is assigned.
-                  NOT: { category: { planRole: { in: ["TEST", "FINAL"] } } },
-                  OR: [{ assignedOn: null }, { assignedOn: { lte: new Date() } }],
-                },
+                where: handInWhere(),
                 select: { id: true, name: true, dueOn: true, createdAt: true },
               },
             },
@@ -145,7 +153,7 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
           id: section.id,
           name: section.name,
           instructorName: section.teachers
-            .map(({ teacher }) => `${teacher.firstName} ${teacher.lastName}`.trim())
+            .map(({ teacher }) => teacherName(teacher))
             .join(" & "),
           assignments: section.gradebooks
             .flatMap((gradebook) => gradebook.assignments)
@@ -259,8 +267,8 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
       const recipients = await recipientsForTeachers(section.teachers.map(({ teacher }) => teacher));
 
       const pickedWhere = {
+        ...handInWhere(),
         id: parsed.data.assignmentId,
-        ...FAMILY_VISIBLE_ASSIGNMENT,
         gradebook: { sectionId: section.id, isTemplate: false },
       };
       let picked: { id: string; name: string; code: string | null } | null = null;
