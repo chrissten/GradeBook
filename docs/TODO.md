@@ -23,7 +23,9 @@ the gradebook cannot see it. Students can have a sign-in with a login ID and no 
 "Login IDs and emails"), but the dropbox does not use one.
 
 **Options, roughly in order of how much they fix for how little**
-1. **Teacher hand-in on the Homework screen** *(recommended first)*. A signed-in teacher picks the
+1. **Teacher hand-in on the Homework screen** — **BUILT 2026-12-01** ("Hand in for a student"; README,
+   "Homework dropbox"). Still to do: re-file a submission that landed as "Not on the class list" to
+   the right child and assignment (today a teacher deletes and hands it in again). A signed-in teacher picks the
    class, the assignment (from the same dropdown) and a **student from the roster**, then drops in
    the scanned PDFs. Same S3 layout, same ID, `studentId` set with no typing and no name to
    mismatch. Fixes hand-scanned work and the "name not on the class list" cases a teacher sorts out

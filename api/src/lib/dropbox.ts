@@ -1,6 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
+import type { FastifyRequest } from "fastify";
 import { env } from "../env.js";
+import { s3 } from "./aws.js";
+import { AppError } from "./errors.js";
+import { nameKey } from "./assignmentCode.js";
 
 /// What a student may hand in. The stored Content-Type comes from this table, never
 /// from the browser, so an upload can only ever be served back as one of these.
@@ -129,4 +134,95 @@ export function checkFormToken(token: string | undefined, now = Date.now()): For
   if (age < TOKEN_MIN_AGE_MS) return "too-fast";
   if (age > TOKEN_MAX_AGE_MS) return "expired";
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Reading and storing an upload (shared by the public page and a teacher's own hand-in)
+// ---------------------------------------------------------------------------
+
+export interface IncomingFile {
+  name: string;
+  contentType: string;
+  data: Buffer;
+}
+
+export interface StoredFile {
+  name: string;
+  key: string;
+  size: number;
+  contentType: string;
+}
+
+/// Reads a multipart hand-in: the text fields, and each file checked for type, size and count.
+/// The messages are for people (a student or a teacher), so they say what to do.
+export async function readUpload(request: FastifyRequest): Promise<{ fields: Record<string, string>; files: IncomingFile[] }> {
+  const fields: Record<string, string> = {};
+  const files: IncomingFile[] = [];
+  let total = 0;
+
+  const parts = request.parts({ limits: { fileSize: LIMITS.fileBytes, files: LIMITS.files + 1, fields: 10 } });
+  for await (const part of parts) {
+    if (part.type === "field") {
+      if (typeof part.value === "string") fields[part.fieldname] = part.value;
+      continue;
+    }
+    const shown = oneLine(part.filename ?? "", 80);
+    if (!part.filename) {
+      // An empty file input arrives as a nameless part; drain and ignore it.
+      await part.toBuffer().catch(() => undefined);
+      continue;
+    }
+    if (files.length >= LIMITS.files) {
+      throw new AppError(400, "Bad Request", `You can hand in at most ${LIMITS.files} files at once`);
+    }
+    const contentType = contentTypeFor(part.filename);
+    if (!contentType) {
+      throw new AppError(400, "Bad Request", `"${shown}" is not a type we accept. Use a photo, PDF, or document.`);
+    }
+    const data = await part.toBuffer();
+    if (part.file.truncated) {
+      throw new AppError(413, "Payload Too Large", `"${shown}" is larger than ${humanSize(LIMITS.fileBytes)}`);
+    }
+    if (data.length === 0) throw new AppError(400, "Bad Request", `"${shown}" is empty`);
+    total += data.length;
+    if (total > LIMITS.totalBytes) {
+      throw new AppError(413, "Payload Too Large", `Keep the whole upload under ${humanSize(LIMITS.totalBytes)}`);
+    }
+    files.push({ name: safeFilename(part.filename), contentType, data });
+  }
+  return { fields, files };
+}
+
+/// Puts each file in the bucket under `prefix`, numbered in the order given.
+export async function storeFiles(
+  prefix: string,
+  files: IncomingFile[],
+  metadata: Record<string, string>,
+): Promise<StoredFile[]> {
+  const stored: StoredFile[] = [];
+  for (const [index, file] of files.entries()) {
+    const key = `${prefix}/${index + 1}-${file.name}`;
+    await s3.send(
+      new PutObjectCommand({ Bucket: env.DROPBOX_BUCKET, Key: key, Body: file.data, ContentType: file.contentType, Metadata: metadata }),
+    );
+    stored.push({ name: file.name, key, size: file.data.length, contentType: file.contentType });
+  }
+  return stored;
+}
+
+/// Where one hand-in's files go: class, then assignment ID, then student, so the scans of an
+/// assignment sit together and match the folder of the same name on a teacher's computer.
+export function submissionPrefix(parts: {
+  className: string;
+  assignmentCode: string | null;
+  studentName: string;
+  submissionId: string;
+}): string {
+  const who = nameKey(parts.studentName);
+  return [
+    slug(parts.className),
+    parts.assignmentCode ?? "unfiled",
+    who ? slug(who) : "student",
+    `${new Date().toISOString().slice(0, 10)}_${parts.submissionId}`,
+  ].join("/");
 }

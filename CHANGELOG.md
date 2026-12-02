@@ -254,6 +254,7 @@ or removed.
 | Assignment editor (edit name, points, weight, dates, status; reachable from the gradebook list, grid and lesson plan) | Asked for by Chris Stehno in conversation: there was no way to edit an assignment, and screens should link to each other | 2026-11-24 | No |
 | Assignment dates shown a day early in US timezones, fixed | A bug found while checking the plan-fed gradebook | 2026-11-24 | No |
 | Assignment IDs (`2627_Alg2_5.1_Exercises`) on every piece of homework, shown to teachers only (plan, Word copy, gradebook, Homework screen); the dropbox files each hand-in under its ID and matches the typed name to the class list exactly | Asked for by Chris Stehno in conversation: one name to track what is due, who handed it in, where the scans are and what has been graded, across the plan, the gradebook and his scan folders | 2026-12-01 | No |
+| Teacher hand-in on the Homework screen: pick class, assignment and student from the class list and file scans on the student's behalf | Asked for by Chris Stehno in conversation: to upload hand-scanned work and work for students with no email, so it can be graded | 2026-12-01 | No |
 
 ## Open questions for stakeholders
 

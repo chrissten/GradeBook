@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DeleteObjectsCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
@@ -7,6 +8,8 @@ import { s3 } from "../lib/aws.js";
 import { AppError, forbidden, notFound } from "../lib/errors.js";
 import { errorSchema } from "../lib/http.js";
 import { prisma } from "../lib/prisma.js";
+import { ALLOWED_EXTENSIONS, LIMITS, readUpload, storeFiles, submissionPrefix } from "../lib/dropbox.js";
+import { fillAssignmentCodes } from "../lib/assignmentCodeDb.js";
 
 /// A link is made the moment a teacher clicks, so it only has to outlive the click.
 /// This is what lets homework stay viewable indefinitely: nothing long-lived is
@@ -188,6 +191,181 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
           completedAt: row.completedAt?.toISOString() ?? null,
         })),
       };
+    },
+  );
+
+  /// The classes a signed-in teacher may hand work in for (their own; an administrator, all), each
+  /// with its assignments and its enrolled students, so the upload form needs no typing.
+  app.get(
+    "/homework/upload-options",
+    {
+      schema: {
+        tags: ["homework"],
+        summary: "What a teacher can pick from when handing work in for a student",
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: z.object({
+            classes: z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                assignments: z.array(
+                  z.object({ id: z.string(), name: z.string(), code: z.string().nullable(), dueOn: z.string().nullable() }),
+                ),
+                students: z.array(z.object({ id: z.string(), name: z.string() })),
+              }),
+            ),
+            limits: z.object({ files: z.number(), fileBytes: z.number(), extensions: z.array(z.string()) }),
+          }),
+        },
+      },
+    },
+    async (request) => {
+      const { caller } = request;
+      const sections = await prisma.courseSection.findMany({
+        where: {
+          schoolId: caller.schoolId,
+          isActive: true,
+          ...(caller.role === "ADMIN" ? {} : { teachers: { some: { teacherId: caller.id } } }),
+        },
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          name: true,
+          enrollments: {
+            where: { droppedOn: null, student: { isActive: true } },
+            select: { student: { select: { id: true, firstName: true, lastName: true } } },
+          },
+          gradebooks: {
+            where: { isTemplate: false },
+            select: {
+              assignments: {
+                where: { status: { not: "ARCHIVED" } },
+                select: { id: true, name: true, code: true, dueOn: true, createdAt: true },
+              },
+            },
+          },
+        },
+      });
+
+      return {
+        limits: { files: LIMITS.files, fileBytes: LIMITS.fileBytes, extensions: ALLOWED_EXTENSIONS },
+        classes: sections.map((section) => ({
+          id: section.id,
+          name: section.name,
+          assignments: section.gradebooks
+            .flatMap((g) => g.assignments)
+            .sort((a, b) => (b.dueOn?.getTime() ?? 0) - (a.dueOn?.getTime() ?? 0) || b.createdAt.getTime() - a.createdAt.getTime())
+            .map((a) => ({ id: a.id, name: a.name, code: a.code, dueOn: a.dueOn?.toISOString() ?? null })),
+          students: section.enrollments
+            .map(({ student }) => ({
+              id: student.id,
+              name: `${student.firstName} ${student.lastName}`.trim(),
+              last: student.lastName,
+              first: student.firstName,
+            }))
+            .sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first))
+            .map(({ id, name }) => ({ id, name })),
+        })),
+      };
+    },
+  );
+
+  /// A teacher hands work in on a student's behalf (paper scanned by hand, or a student with no
+  /// email of their own): the same filing as the public page, but the student is picked from the
+  /// class list, so there is no name to mistype and the match is certain.
+  app.post(
+    "/homework/uploads",
+    {
+      schema: {
+        tags: ["homework"],
+        summary: "Hand work in for a student (signed in, multipart)",
+        description:
+          "Fields: `classId`, `assignmentId`, `studentId` (enrolled in the class), optional `note`, then one or more `files`. Filed in the dropbox bucket under the assignment's ID, recorded as a submission, and the assignment is marked handed in and waiting to be marked. No email is sent: the teacher is the one doing it.",
+        security: [{ bearerAuth: [] }],
+        response: {
+          201: z.object({ id: z.string(), fileCount: z.number(), assignmentCode: z.string().nullable() }),
+          400: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!env.DROPBOX_BUCKET) throw new AppError(503, "Service Unavailable", "The homework dropbox is not set up yet");
+      if (!request.isMultipart()) throw new AppError(400, "Bad Request", "Send the files as a form upload");
+      const { caller } = request;
+
+      const { fields, files } = await readUpload(request);
+      const parsed = z
+        .object({
+          classId: z.string().uuid("Choose a class"),
+          assignmentId: z.string().uuid("Choose an assignment"),
+          studentId: z.string().uuid("Choose a student"),
+          note: z.string().max(1000).optional(),
+        })
+        .safeParse(fields);
+      if (!parsed.success) throw new AppError(400, "Bad Request", parsed.error.issues[0]?.message ?? "Check the form");
+      if (files.length === 0) throw new AppError(400, "Bad Request", "Choose at least one file to hand in");
+
+      const section = await prisma.courseSection.findFirst({
+        where: {
+          id: parsed.data.classId,
+          schoolId: caller.schoolId,
+          ...(caller.role === "ADMIN" ? {} : { teachers: { some: { teacherId: caller.id } } }),
+        },
+        select: { id: true, name: true },
+      });
+      if (!section) throw forbidden("That is not one of your classes");
+
+      const enrolment = await prisma.enrollment.findFirst({
+        where: { sectionId: section.id, studentId: parsed.data.studentId, droppedOn: null },
+        select: { student: { select: { id: true, firstName: true, lastName: true } } },
+      });
+      if (!enrolment) throw new AppError(400, "Bad Request", "That student is not in this class");
+
+      const where = {
+        id: parsed.data.assignmentId,
+        status: { not: "ARCHIVED" as const },
+        gradebook: { sectionId: section.id, isTemplate: false },
+      };
+      let assignment = await prisma.assignment.findFirst({ where, select: { id: true, name: true, code: true } });
+      if (!assignment) throw new AppError(400, "Bad Request", "That assignment is not in this class");
+      if (!assignment.code) {
+        await fillAssignmentCodes(section.id);
+        assignment = await prisma.assignment.findFirst({ where, select: { id: true, name: true, code: true } });
+        if (!assignment) throw new AppError(400, "Bad Request", "That assignment is not in this class");
+      }
+
+      const studentName = `${enrolment.student.firstName} ${enrolment.student.lastName}`.trim();
+      const submissionId = randomUUID();
+      const stored = await storeFiles(
+        submissionPrefix({ className: section.name, assignmentCode: assignment.code, studentName, submissionId }),
+        files,
+        {
+          student: encodeURIComponent(studentName),
+          "filed-by": "teacher",
+          ...(assignment.code ? { "assignment-code": assignment.code } : {}),
+        },
+      );
+
+      await prisma.dropboxSubmission.create({
+        data: {
+          id: submissionId,
+          sectionId: section.id,
+          assignmentId: assignment.id,
+          assignmentCode: assignment.code,
+          studentName,
+          studentId: enrolment.student.id,
+          assignment: assignment.name,
+          note: parsed.data.note?.trim().slice(0, 1000) || null,
+          files: stored as unknown as object,
+        },
+      });
+      // Handed in and not marked yet, as with the public page; one already waiting keeps its date.
+      await prisma.assignment.updateMany({ where: { id: assignment.id, pendingSince: null }, data: { pendingSince: new Date() } });
+
+      return reply.code(201).send({ id: submissionId, fileCount: stored.length, assignmentCode: assignment.code });
     },
   );
 

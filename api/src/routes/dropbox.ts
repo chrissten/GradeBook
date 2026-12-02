@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
@@ -16,13 +16,14 @@ import {
   ALLOWED_EXTENSIONS,
   LIMITS,
   checkFormToken,
-  contentTypeFor,
   humanSize,
   makeFormToken,
   oneLine,
-  safeFilename,
-  slug,
+  readUpload,
+  storeFiles,
+  submissionPrefix,
   tooManySubmissions,
+  type StoredFile,
 } from "../lib/dropbox.js";
 import { prisma } from "../lib/prisma.js";
 import { FAMILY_VISIBLE_ASSIGNMENT } from "../lib/visibility.js";
@@ -37,13 +38,6 @@ const pagePath = resolve(here, "../../public/dropbox.html");
 /// Presigned links signed with long-lived keys last at most seven days, which is
 /// also how long the instructor has to open the links in the email.
 const LINK_SECONDS = 7 * 24 * 60 * 60;
-
-interface StoredFile {
-  name: string;
-  key: string;
-  size: number;
-  contentType: string;
-}
 
 const fieldsSchema = z.object({
   classId: z.string().uuid("Choose a class"),
@@ -227,48 +221,7 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new AppError(429, "Too Many Requests", "Too many uploads from this device. Try again later.");
       }
 
-      const fields: Record<string, string> = {};
-      const incoming: { name: string; contentType: string; data: Buffer }[] = [];
-      let total = 0;
-
-      const parts = request.parts({
-        limits: { fileSize: LIMITS.fileBytes, files: LIMITS.files + 1, fields: 10 },
-      });
-      for await (const part of parts) {
-        if (part.type === "field") {
-          if (typeof part.value === "string") fields[part.fieldname] = part.value;
-          continue;
-        }
-        const shown = oneLine(part.filename ?? "", 80);
-        if (!part.filename) {
-          // An empty file input arrives as a nameless part; drain and ignore it.
-          await part.toBuffer().catch(() => undefined);
-          continue;
-        }
-        if (incoming.length >= LIMITS.files) {
-          throw new AppError(400, "Bad Request", `You can hand in at most ${LIMITS.files} files at once`);
-        }
-        const contentType = contentTypeFor(part.filename);
-        if (!contentType) {
-          throw new AppError(
-            400,
-            "Bad Request",
-            `"${shown}" is not a type we accept. Use a photo, PDF, or document.`,
-          );
-        }
-        const data = await part.toBuffer();
-        if (part.file.truncated) {
-          throw new AppError(413, "Payload Too Large", `"${shown}" is larger than ${humanSize(LIMITS.fileBytes)}`);
-        }
-        if (data.length === 0) {
-          throw new AppError(400, "Bad Request", `"${shown}" is empty`);
-        }
-        total += data.length;
-        if (total > LIMITS.totalBytes) {
-          throw new AppError(413, "Payload Too Large", `Keep the whole upload under ${humanSize(LIMITS.totalBytes)}`);
-        }
-        incoming.push({ name: safeFilename(part.filename), contentType, data });
-      }
+      const { fields, files: incoming } = await readUpload(request);
 
       // A hidden field no person ever sees or fills in. A bot that completes every
       // input does, and is told it worked so it learns nothing and tries nothing else.
@@ -337,33 +290,20 @@ export const dropboxRoutes: FastifyPluginAsyncZod = async (app) => {
       const student = await findEnrolledStudent(section.id, studentName);
 
       const submissionId = randomUUID();
-      const day = new Date().toISOString().slice(0, 10);
-      // Filed by class, then assignment ID, then student, so the scans of one assignment sit
-      // together and match the folder of the same name on the teacher's own computer.
-      const prefix = [
-        slug(className),
-        picked?.code ?? "unfiled",
-        nameKey(studentName) ? slug(nameKey(studentName)) : "student",
-        `${day}_${submissionId}`,
-      ].join("/");
+      // A child who matched is filed under the class list's name, so "WARD, eleanor" and
+      // "Eleanor Ward" land in one folder; anyone else under what was typed.
+      const prefix = submissionPrefix({
+        className,
+        assignmentCode: picked?.code ?? null,
+        studentName: student?.name ?? studentName,
+        submissionId,
+      });
 
-      const stored: StoredFile[] = [];
-      for (const [index, file] of incoming.entries()) {
-        const key = `${prefix}/${index + 1}-${file.name}`;
-        await s3.send(
-          new PutObjectCommand({
-            Bucket: env.DROPBOX_BUCKET,
-            Key: key,
-            Body: file.data,
-            ContentType: file.contentType,
-            Metadata: {
-              student: encodeURIComponent(studentName),
-              ...(picked?.code ? { "assignment-code": picked.code } : {}),
-            },
-          }),
-        );
-        stored.push({ name: file.name, key, size: file.data.length, contentType: file.contentType });
-      }
+      const stored = await storeFiles(
+        prefix,
+        incoming,
+        { student: encodeURIComponent(studentName), ...(picked?.code ? { "assignment-code": picked.code } : {}) },
+      );
 
       // The record exists before the email is tried, so a failed notification
       // leaves the work findable instead of lost.
@@ -531,14 +471,16 @@ export async function findEnrolledStudent(sectionId: string, typed: string) {
     where: { sectionId, droppedOn: null, student: { isActive: true } },
     select: { student: { select: { id: true, firstName: true, lastName: true, preferredName: true } } },
   });
-  const hits = new Set<string>();
+  const hits = new Map<string, string>();
   for (const { student: s } of rows) {
     const firsts = [s.firstName, s.preferredName].filter((n): n is string => !!n);
     for (const first of firsts) {
-      if (nameKey(`${first} ${s.lastName}`) === want || nameKey(`${s.lastName} ${first}`) === want) hits.add(s.id);
+      if (nameKey(`${first} ${s.lastName}`) === want || nameKey(`${s.lastName} ${first}`) === want) hits.set(s.id, `${s.firstName} ${s.lastName}`.trim());
     }
   }
-  return hits.size === 1 ? { id: [...hits][0]! } : null;
+  if (hits.size !== 1) return null;
+  const [[id, name]] = [...hits];
+  return { id: id!, name: name! };
 }
 
 /// The host a browser says the page came from. Anything that is not a URL (a

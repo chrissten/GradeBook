@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import { Empty, Spinner, errorMessage, useAsync, useToast } from "../components/common";
+import { Dialog, Empty, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
 
 interface HomeworkFile {
   name: string;
@@ -55,6 +55,7 @@ export function Homework() {
   const assignmentId = params.get("assignmentId") ?? "";
   const showAll = params.get("show") === "all";
   const [version, setVersion] = useState(0);
+  const [handingIn, setHandingIn] = useState(false);
 
   function setParam(name: string, value: string) {
     const next = new URLSearchParams(params);
@@ -147,10 +148,12 @@ Its files are removed too, and this cannot be undone. ` +
           <div className="small muted">
             Work students handed in through the homework dropbox, newest first. You are also
             emailed each time something arrives. Tick <strong>Completed</strong> once you have
-            dealt with something to take it off this list.
+            dealt with something to take it off this list. Scanned paper work, or a child with no
+            email of their own: <strong>Hand in for a student</strong>.
           </div>
         </div>
         <div className="row" style={{ flexWrap: "wrap" }}>
+          <button onClick={() => setHandingIn(true)}>Hand in for a student</button>
           {classes.length > 1 && (
             <>
               <label style={{ margin: 0 }}>Class</label>
@@ -179,6 +182,14 @@ Its files are removed too, and this cannot be undone. ` +
           </label>
         </div>
       </div>
+
+      {handingIn && (
+        <HandInDialog
+          classId={classId}
+          onClose={() => setHandingIn(false)}
+          onFiled={() => setVersion((v) => v + 1)}
+        />
+      )}
 
       {assignmentId && (
         <div className="notice">
@@ -312,5 +323,206 @@ Its files are removed too, and this cannot be undone. ` +
         </div>
       )}
     </div>
+  );
+}
+
+interface UploadOptions {
+  classes: {
+    id: string;
+    name: string;
+    assignments: { id: string; name: string; code: string | null; dueOn: string | null }[];
+    students: { id: string; name: string }[];
+  }[];
+  limits: { files: number; fileBytes: number; extensions: string[] };
+}
+
+/// A teacher hands work in for a student: scanned paper, or a child with no email of their own.
+/// The student is picked from the class list, so there is no name to mistype, and the scans are
+/// filed under the assignment's ID exactly like work from the public page. The dialog stays open
+/// with the class and assignment kept, so a stack of scans for one assignment goes in one student
+/// after another.
+function HandInDialog({
+  classId: startClass,
+  onClose,
+  onFiled,
+}: {
+  classId: string;
+  onClose: () => void;
+  onFiled: () => void;
+}) {
+  const toast = useToast();
+  const options = useAsync(() => api<UploadOptions>("/homework/upload-options"), []);
+  const [classId, setClassId] = useState(startClass);
+  const [assignmentId, setAssignmentId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [note, setNote] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [last, setLast] = useState<string | null>(null);
+
+  const classes = options.data?.classes ?? [];
+  const limits = options.data?.limits;
+  const chosen = classes.find((c) => c.id === classId) ?? (classes.length === 1 ? classes[0] : undefined);
+  const effectiveClass = chosen?.id ?? "";
+
+  function addFiles(picked: FileList | null) {
+    if (!picked) return;
+    setError(null);
+    const next = [...files];
+    for (const file of Array.from(picked)) {
+      const ext = (file.name.match(/\.[^.]+$/) ?? [""])[0].toLowerCase();
+      if (limits && !limits.extensions.includes(ext)) {
+        setError(`"${file.name}" is not a type we accept. Use a photo, PDF or document.`);
+        continue;
+      }
+      if (limits && file.size > limits.fileBytes) {
+        setError(`"${file.name}" is larger than ${humanSize(limits.fileBytes)}.`);
+        continue;
+      }
+      if (limits && next.length >= limits.files) {
+        setError(`At most ${limits.files} files at once.`);
+        break;
+      }
+      next.push(file);
+    }
+    setFiles(next);
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("classId", effectiveClass);
+      body.append("assignmentId", assignmentId);
+      body.append("studentId", studentId);
+      if (note.trim()) body.append("note", note.trim());
+      for (const file of files) body.append("files", file, file.name);
+      await api("/homework/uploads", { formData: body });
+      const who = chosen?.students.find((s) => s.id === studentId)?.name ?? "the student";
+      setLast(`Filed ${files.length} file${files.length === 1 ? "" : "s"} for ${who}.`);
+      toast.show("Handed in.");
+      // Ready for the next student's scans on the same assignment.
+      setFiles([]);
+      setStudentId("");
+      setNote("");
+      onFiled();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const ready = !!effectiveClass && !!assignmentId && !!studentId && files.length > 0 && !busy;
+
+  return (
+    <Dialog
+      title="Hand in for a student"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="secondary" type="button" onClick={onClose}>
+            Done
+          </button>
+          <button type="submit" form="hand-in-form" disabled={!ready}>
+            {busy ? "Sending…" : "File it"}
+          </button>
+        </>
+      }
+    >
+      <form id="hand-in-form" onSubmit={submit}>
+        {options.loading && <Spinner />}
+        {options.error && <div className="notice error">{options.error}</div>}
+        {error && (
+          <div className="notice error" style={{ marginBottom: 12 }}>
+            {error}
+          </div>
+        )}
+        {last && (
+          <div className="notice" style={{ marginBottom: 12 }}>
+            {last}
+          </div>
+        )}
+        {!options.loading && classes.length === 0 && (
+          <div className="small muted">You do not teach any classes yet.</div>
+        )}
+        {classes.length > 0 && (
+          <>
+            <Field label="Class">
+              <select
+                value={effectiveClass}
+                onChange={(e) => {
+                  setClassId(e.target.value);
+                  setAssignmentId("");
+                  setStudentId("");
+                }}
+              >
+                <option value="">Choose a class…</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Assignment" hint="Filed under its ID, so the scans sit with the rest of that assignment.">
+              <select value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)} disabled={!chosen}>
+                <option value="">{chosen && chosen.assignments.length === 0 ? "No assignments in this class" : "Choose an assignment…"}</option>
+                {chosen?.assignments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                    {a.dueOn ? ` (due ${a.dueOn.slice(5, 10).replace("-", "/")})` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Student">
+              <select value={studentId} onChange={(e) => setStudentId(e.target.value)} disabled={!chosen}>
+                <option value="">{chosen && chosen.students.length === 0 ? "No students enrolled yet" : "Choose a student…"}</option>
+                {chosen?.students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="Scans or photos"
+              hint={limits ? `Up to ${limits.files} files, ${humanSize(limits.fileBytes)} each. PDFs, photos and documents.` : undefined}
+            >
+              <input
+                type="file"
+                multiple
+                accept={limits ? `${limits.extensions.join(",")},image/*` : undefined}
+                onChange={(e) => {
+                  addFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </Field>
+            {files.map((file, index) => (
+              <div className="row small" key={`${file.name}-${index}`} style={{ gap: 8 }}>
+                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.name}</span>
+                <span className="muted">{humanSize(file.size)}</span>
+                <button
+                  type="button"
+                  className="ghost small"
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <Field label="Note (optional)">
+              <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+            </Field>
+          </>
+        )}
+      </form>
+    </Dialog>
   );
 }

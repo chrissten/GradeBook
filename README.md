@@ -818,6 +818,17 @@ own tables.
   and says so in the teacher's email. The student is never told which happened, so the page
   cannot be used to test whether a name is on a roster. How to do better for children with no
   email of their own, or work scanned in by the teacher, is the first item in `docs/TODO.md`.
+- **Handing in for a student (teachers).** On the **Homework** screen, **Hand in for a student** is for
+  scanned paper work, or a child with no email of their own. Pick the class, the assignment and the
+  student **from the class list** (nothing to mistype, so the match is certain), add the scans and
+  file it. It is filed exactly like work from the public page, under the assignment's ID, recorded
+  with the child, and marks the assignment handed in and waiting to be marked; no email is sent, as
+  the teacher is the one doing it. The dialog stays open with the class and assignment kept, so a
+  stack of scans for one assignment goes in one student after another. A teacher can hand in for
+  their own classes only (an administrator, any); `GET /homework/upload-options` and
+  `POST /homework/uploads` (multipart: `classId`, `assignmentId`, `studentId`, optional `note`,
+  `files`). A child who matched on the public page is filed under the class list's name, so
+  "WARD, eleanor" and "Eleanor Ward" share a folder.
 - **What the dropdown offers.** A class's published homework that has been assigned (not a test or a
   final, not before its assigned day), newest due date first, then "Something else…".
 - **Limits:** 12 files, 20 MB each, 60 MB per submission; photo, PDF and common
