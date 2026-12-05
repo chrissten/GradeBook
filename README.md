@@ -313,7 +313,9 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   that is not numbers ("first half") is shown, not counted. A range can say **odds** or
   **evens**, before or after it, and mix with single problems: `3-37 odds, 39, 41, 45` is
   twenty-one problems (also `odd 3-37`, `3-37 every odd`, `3-37 EO`). A range whose end is the
-  wrong parity (`2-38 odds`) still counts the odd ones and says so under the line.
+  wrong parity (`2-38 odds`) still counts the odd ones and says so under the line. A
+  **semicolon** separates sets that are each numbered from their own start, so
+  `1-10; 1-25 odds` is twenty-three problems.
 - **Typos are flagged, not hidden.** A number written twice, or one that steps backwards
   (`29, 21, 33` for 31), is shown under the line as "Check the problem list". The list still counts.
 - **Who sees and changes it.** A week of a plan is a **draft until it is published**. Drafts are read

@@ -49,13 +49,24 @@ export const isWorkKind = (kind: PlanItemKind) => WORK_KINDS.includes(kind);
 /// A list of problem numbers as the plans write them: "1, 3, 5, 9, 13", "1 - 10", "#1-5",
 /// "pp. 105 - 106, #1-2". A range may take "odd" or "even" (also "odds", "evens", "every
 /// odd", "EO"), before or after it: "3-37 odds, 39, 41, 45" is 3, 5, 7 ... 37, 39, 41, 45.
-/// Page references are not problems and are dropped. Returns the numbers sorted and without
-/// repeats, or null when the text is not a list of numbers at all ("first half", "all of
-/// it") — those are shown as typed and not counted.
-export function parseProblems(text: string | null | undefined): number[] | null {
-  const typed = typedProblems(text);
-  return typed ? [...new Set(typed.numbers)].sort((a, b) => a - b) : null;
+/// Page references are not problems and are dropped.
+///
+/// A semicolon starts another set with its own numbering: "1-10; 1-25 odds" is ten problems
+/// and then thirteen more. Without it, a number written twice is one problem (a typo).
+///
+/// Returns each set's numbers, sorted and without repeats, or null when the text is not a
+/// list of numbers at all ("first half", "all of it") — those are shown as typed and not
+/// counted.
+export function problemSets(text: string | null | undefined): number[][] | null {
+  return typedProblems(text)?.sets.map(sortedUnique) ?? null;
 }
+
+/// Every problem in the list, one set after another, so the length is how many there are.
+export function parseProblems(text: string | null | undefined): number[] | null {
+  return problemSets(text)?.flat() ?? null;
+}
+
+const sortedUnique = (numbers: Iterable<number>) => [...new Set(numbers)].sort((a, b) => a - b);
 
 /// Mistakes a problem list may be hiding: a number written twice, or one that steps
 /// backwards ("29, 21, 33" for 31; "51, 5, 59" for 55). The list still counts; these are
@@ -63,27 +74,35 @@ export function parseProblems(text: string | null | undefined): number[] | null 
 export function problemListWarnings(text: string | null | undefined): string[] {
   const typed = typedProblems(text);
   if (!typed) return [];
-  const { numbers } = typed;
   const warnings: string[] = [];
-  const repeated: number[] = [];
-  const seen = new Set<number>();
-  for (let i = 0; i < numbers.length; i++) {
-    const n = numbers[i]!;
-    if (seen.has(n)) repeated.push(n);
-    else if (i > 0 && n < numbers[i - 1]!) warnings.push(`${n} comes after ${numbers[i - 1]}`);
-    seen.add(n);
+  // Each set is checked by itself: the next one is expected to start over.
+  for (const numbers of typed.sets) {
+    const repeated: number[] = [];
+    const seen = new Set<number>();
+    for (let i = 0; i < numbers.length; i++) {
+      const n = numbers[i]!;
+      if (seen.has(n)) repeated.push(n);
+      else if (i > 0 && n < numbers[i - 1]!) warnings.push(`${n} comes after ${numbers[i - 1]}`);
+      seen.add(n);
+    }
+    // Two sets typed as one repeat a whole run; that is one thing to look at, not thirty-five.
+    const again = [...new Set(repeated)];
+    if (again.length === 1) warnings.push(`${again[0]} is listed twice`);
+    else if (again.length > 1) warnings.push(`${formatProblems(again)} are listed twice`);
   }
-  // Two sets numbered from 1 repeat a whole run; that is one thing to look at, not thirty-five.
-  const again = [...new Set(repeated)];
-  if (again.length === 1) warnings.push(`${again[0]} is listed twice`);
-  else if (again.length > 1) warnings.push(`${formatProblems(again)} are listed twice`);
   return [...warnings, ...typed.left];
 }
 
-interface TypedProblems {
+interface TypedSet {
   /// The numbers as typed, in order and with repeats.
   numbers: number[];
   /// Numbers an "odd" or "even" took out that the typing named outright ("2-38 odds" has no 2).
+  left: string[];
+}
+
+interface TypedProblems {
+  /// One list of numbers for each semicolon-separated set, as typed.
+  sets: number[][];
   left: string[];
 }
 
@@ -108,15 +127,28 @@ function takeParity(piece: string): { body: string; parity: Parity | null; mixed
 /// What a list says, or null if the text is not a list of numbers.
 function typedProblems(text: string | null | undefined): TypedProblems | null {
   if (!text) return null;
-  let rest = text
+  const rest = text
     .replace(/[ –—]/g, (c) => (c === " " ? " " : "-"))
     // page references: "pg. 105", "pp. 105 - 106"
     .replace(/\b(?:pp?|pg)s?\.?\s*\d+(?:\s*-\s*\d+)?\.?,?/gi, " ")
     .replace(/[#()]/g, " ")
-    .replace(/\b(?:exercises?|problems?|questions?|nos?\.?)\b/gi, " ")
-    .trim()
-    .replace(/[.,]+$/, "");
+    .replace(/\b(?:exercises?|problems?|questions?|nos?\.?)\b/gi, " ");
 
+  const sets: number[][] = [];
+  const left: string[] = [];
+  for (const part of rest.split(";")) {
+    const body = part.trim().replace(/[.,]+$/, "");
+    if (!body) continue;
+    const set = typedSet(body);
+    if (!set) return null;
+    sets.push(set.numbers);
+    left.push(...set.left);
+  }
+  return sets.length === 0 ? null : { sets, left };
+}
+
+/// One set of a list, with page references already gone.
+function typedSet(rest: string): TypedSet | null {
   // Split into pieces first, so "odds" goes with the range it sits beside.
   const pieces: { body: string; parity: Parity | null }[] = [];
   for (const raw of rest.split(",")) {
@@ -195,12 +227,25 @@ export function formatProblems(numbers: number[]): string {
 }
 
 /// Everything a work set was assigned, put together: "#1-4" on Friday and "#5-8" on Monday
-/// make eight problems. Parts that are not numbers ("first half") are left out.
-export function unionProblems(scopes: (string | null | undefined)[]): number[] {
-  const all = new Set<number>();
-  for (const scope of scopes) for (const n of parseProblems(scope) ?? []) all.add(n);
-  return [...all].sort((a, b) => a - b);
+/// make eight problems. Parts that are not numbers ("first half") are left out. Sets that are
+/// numbered separately stay apart, matched by their order: first with first, and so on.
+export function unionSets(scopes: (string | null | undefined)[]): number[][] {
+  const all: Set<number>[] = [];
+  for (const scope of scopes) {
+    (problemSets(scope) ?? []).forEach((set, i) => {
+      const into = (all[i] ??= new Set());
+      for (const n of set) into.add(n);
+    });
+  }
+  return all.map(sortedUnique);
 }
+
+export function unionProblems(scopes: (string | null | undefined)[]): number[] {
+  return unionSets(scopes).flat();
+}
+
+/// Sets written back as they are typed: "1–10; 1–25 odd".
+export const formatSets = (sets: number[][]) => sets.map(formatProblems).join("; ");
 
 export interface ItemSize {
   /// How the problems read: what was typed, or the compact form of the sum of the parts.
@@ -220,8 +265,9 @@ export function itemSize(
     return { shown: item.scope, count: numbers ? numbers.length : null };
   }
   if (item.kind === "CHECK" || item.kind === "DUE") {
-    const numbers = unionProblems(assignedScopes);
-    return numbers.length ? { shown: formatProblems(numbers), count: numbers.length } : { shown: null, count: null };
+    const sets = unionSets(assignedScopes);
+    const count = sets.flat().length;
+    return count ? { shown: formatSets(sets), count } : { shown: null, count: null };
   }
   return { shown: null, count: null };
 }

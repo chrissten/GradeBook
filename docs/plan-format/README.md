@@ -122,11 +122,13 @@ Read the way the school's plans write them:
 | `pg. 105, #1-8`, `pp. 105 - 106, #1-2` | page references are ignored |
 | `3-37 odds, 39, 41, 45` | the odd numbers 3 to 37, then 39, 41 and 45 (21 problems) |
 | `2-10 evens`, `odd 1-53`, `1-20 every odd`, `1-20 EO` | other ways to say odd or even |
+| `1-10; 1-25 odds` | two sets numbered separately: 10 problems and 13 more (23) |
 | `first half`, `all of it` | not numbers: shown as written, not counted |
 
 A number written twice, or one that steps backwards (`29, 21, 33`), is flagged by the checker; the
-list still counts. Two sets numbered from 1 in one piece of work look like repeats: give each its own
-title (`Ch. 3 L1` and `Ch. 3 L1 Set III`).
+list still counts, a repeated number once. When one piece of work has two sets that each have their
+own numbering, **put a semicolon between them** so that both are counted. Give the sets separate
+titles (`Ch. 3 L1` and `Ch. 3 L1 Set III`) when they should be graded separately.
 
 ## What loading does
 

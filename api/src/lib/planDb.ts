@@ -11,8 +11,8 @@ import {
   cleanTitle,
   itemSize,
   problemListWarnings,
-  unionProblems,
-  formatProblems,
+  unionSets,
+  formatSets,
   type ItemInput,
   type PlanItemKind,
 } from "./plans.js";
@@ -325,13 +325,14 @@ export async function listWork(sectionId: string): Promise<WorkView[]> {
         .filter((i) => i.kind === kind)
         .map((i) => formatDay(i.day.date))
         .sort();
-    const numbers = unionProblems(work.items.filter((i) => i.kind === "WORK").map((i) => i.scope));
+    const sets = unionSets(work.items.filter((i) => i.kind === "WORK").map((i) => i.scope));
+    const count = sets.flat().length;
     return {
       id: work.id,
       title: work.title,
       code: work.code,
-      count: numbers.length || null,
-      shown: numbers.length ? formatProblems(numbers) : null,
+      count: count || null,
+      shown: count ? formatSets(sets) : null,
       assignedOn: dates("WORK")[0] ?? null,
       // Geometry and Algebra never write "Due"; they check the work in class ("Independent
       // work check"), and that day is when it is due.

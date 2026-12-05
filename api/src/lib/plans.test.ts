@@ -10,6 +10,29 @@ import {
   unionProblems,
 } from "./plans.js";
 
+test("a semicolon starts a set with its own numbering, and every problem is counted", () => {
+  // Geometry's algebra reviews are two sets that each start at 1.
+  assert.equal(parseProblems("1-10; 1-25 odds")?.length, 23);
+  assert.equal(parseProblems("2-24 evens; 2-24 evens")?.length, 24);
+  assert.equal(parseProblems("1-35 odds; 1-61 odds")?.length, 49);
+  assert.deepEqual(problemListWarnings("1-10; 1-25 odds"), []);
+  assert.deepEqual(itemSize({ kind: "WORK", scope: "1-10; 1-25 odds" }, []), { shown: "1-10; 1-25 odds", count: 23 });
+  // A check adds up what was assigned without folding one set into the other.
+  assert.deepEqual(itemSize({ kind: "CHECK", scope: null }, ["1-10; 1-25 odds"]), {
+    shown: "1–10; 1–25 odd",
+    count: 23,
+  });
+  // Assigned in parts, sets are matched by their order.
+  assert.equal(unionProblems(["1-4; 1-4", "5-8; 3-6"]).length, 14);
+  // A stray semicolon adds nothing, and a set that is not numbers leaves the list uncounted.
+  assert.equal(parseProblems("1-5;")?.length, 5);
+  assert.equal(parseProblems("1-5; first half"), null);
+  // A typo inside one set is still flagged.
+  assert.deepEqual(problemListWarnings("1-3; 1, 3, 3"), ["3 is listed twice"]);
+  // Without the semicolon a repeat is still one problem.
+  assert.equal(parseProblems("1-10, 1-10")?.length, 10);
+});
+
 /* The lines below are copied from the school's own plans (Algebra 2 and Introductory
    Physics), spacing and all. */
 
