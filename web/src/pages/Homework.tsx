@@ -275,7 +275,10 @@ Its files are removed too, and this cannot be undone. ` +
                       <div className="small muted">{submission.assignment}</div>
                     )}
                     {submission.assignmentCode && (
-                      <div className="small muted" style={{ fontFamily: "ui-monospace, monospace" }}>
+                      <div
+                        className="small muted"
+                        style={{ fontFamily: "ui-monospace, monospace", overflowWrap: "anywhere" }}
+                      >
                         {submission.assignmentCode}
                       </div>
                     )}
@@ -288,14 +291,24 @@ Its files are removed too, and this cannot be undone. ` +
                   <td>
                     {submission.files.map((file, index) => (
                       <div className="row" style={{ gap: 8 }} key={index}>
+                        {/* Long names with no spaces (Name_-_2627_Phys_….pdf) must wrap, or they push
+                            the table out past the card. */}
                         <button
                           className="ghost small"
-                          style={{ textDecoration: "underline" }}
+                          style={{
+                            textDecoration: "underline",
+                            whiteSpace: "normal",
+                            overflowWrap: "anywhere",
+                            textAlign: "left",
+                            minWidth: 0,
+                          }}
                           onClick={() => open(submission, index, false)}
                         >
                           {file.name}
                         </button>
-                        <span className="small muted">{humanSize(file.size)}</span>
+                        <span className="small muted" style={{ whiteSpace: "nowrap" }}>
+                          {humanSize(file.size)}
+                        </span>
                         <button
                           className="ghost small"
                           aria-label={`Download ${file.name}`}
@@ -340,9 +353,8 @@ interface UploadOptions {
 
 /// A teacher hands work in for a student: scanned paper, or a child with no email of their own.
 /// The student is picked from the class list, so there is no name to mistype, and the scans are
-/// filed under the assignment's ID exactly like work from the public page. The dialog stays open
-/// with the class and assignment kept, so a stack of scans for one assignment goes in one student
-/// after another.
+/// filed under the assignment's ID exactly like work from the public page. The dialog closes once
+/// the work is filed.
 function HandInDialog({
   classId: startClass,
   onClose,
@@ -361,7 +373,6 @@ function HandInDialog({
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<string | null>(null);
 
   const classes = options.data?.classes ?? [];
   const limits = options.data?.limits;
@@ -407,17 +418,11 @@ function HandInDialog({
       for (const file of files) body.append("files", file, file.name);
       await api("/homework/uploads", { formData: body });
       const who = chosen?.students.find((s) => s.id === studentId)?.name ?? "the student";
-      setLast(`Filed ${files.length} file${files.length === 1 ? "" : "s"} for ${who}.`);
-      toast.show("Handed in.");
-      // Ready for the next student's scans on the same assignment.
-      setFiles([]);
-      setStudentId("");
-      setNote("");
+      toast.show(`Handed in ${files.length} file${files.length === 1 ? "" : "s"} for ${who}.`);
       onFiled();
-      options.refresh();
+      onClose();
     } catch (caught) {
       setError(errorMessage(caught));
-    } finally {
       setBusy(false);
     }
   }
@@ -445,11 +450,6 @@ function HandInDialog({
         {error && (
           <div className="notice error" style={{ marginBottom: 12 }}>
             {error}
-          </div>
-        )}
-        {last && (
-          <div className="notice" style={{ marginBottom: 12 }}>
-            {last}
           </div>
         )}
         {!options.loading && classes.length === 0 && (
