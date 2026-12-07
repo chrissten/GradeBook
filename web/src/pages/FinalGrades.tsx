@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { FinalGrade, Gradebook } from "../api/types";
 import { Spinner, errorMessage, percent, useAsync, useToast } from "../components/common";
+import { GradebookHeader } from "../components/GradebookHeader";
 
 /// Closing out a term — SchoolCues calls it "Setup Final Grade / Remarks".
 ///
@@ -64,24 +65,18 @@ export function FinalGrades() {
 
   return (
     <div className="stack">
-      <div className="pagehead">
-        <div>
-          <div className="crumb">
-            <Link to={`/gradebooks/${gradebookId}`}>{data.gradebook.name}</Link>
-          </div>
-          <h1>Final grades and remarks</h1>
-          <div className="small muted">
-            {withRemarks} of {data.finalGrades.length} have a remark · {released} released to
-            families
-          </div>
-        </div>
-        <div className="row wrap">
-          <button className="secondary" onClick={() => releaseAll(false)} disabled={released === 0}>
-            Unrelease
-          </button>
-          <button onClick={() => releaseAll(true)}>Release to families</button>
-        </div>
-      </div>
+      <GradebookHeader
+        gradebook={data.gradebook}
+        subtitle={`Final grades and remarks · ${withRemarks} of ${data.finalGrades.length} have a remark · ${released} released to families`}
+        actions={
+          <>
+            <button className="secondary" onClick={() => releaseAll(false)} disabled={released === 0}>
+              Unrelease
+            </button>
+            <button onClick={() => releaseAll(true)}>Release to families</button>
+          </>
+        }
+      />
 
       {!data.gradebook.publishGrades && (
         <div className="notice warn">

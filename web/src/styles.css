@@ -569,15 +569,117 @@ button.linklike:hover {
   text-align: right;
 }
 
+/* --- A gradebook's own screens -------------------------------------------- */
+
+/* The head SchoolCues now puts on a class: back arrow, the class in bold, one line
+   of facts, and a row of plain tabs between hairlines. */
+.gb-top {
+  margin: -8px 0 4px;
+}
+
+.gb-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+a.gb-back {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--navy);
+  text-decoration: none;
+  font-size: 1.2rem;
+}
+
+a.gb-back:hover {
+  background: rgba(7, 51, 54, 0.07);
+}
+
+.gb-title {
+  flex: 1;
+  min-width: 240px;
+}
+
+.gb-title h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.gb-sub {
+  color: var(--text-mid);
+  font-size: 0.95rem;
+  margin-top: 2px;
+}
+
+.gb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+a.gb-tab {
+  padding: 12px 14px 10px;
+  color: var(--text-mid);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+a.gb-tab:hover {
+  color: var(--navy);
+}
+
+a.gb-tab.active {
+  color: var(--navy);
+  font-weight: 600;
+  border-bottom-color: var(--navy);
+}
+
+.gb-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.save-state {
+  font-size: 0.9rem;
+  color: var(--text-mid);
+  margin-right: 4px;
+}
+
+.save-state.bad {
+  color: var(--missing);
+  font-weight: 600;
+}
+
 /* --- The grid ------------------------------------------------------------- */
 
+/* Laid out the way SchoolCues' Grade Entry screen now is: white throughout, hairline
+   rules, the student's name on the left, the grade pinned on the right, and each
+   column headed by the assignment's name over one quiet line of category, points
+   and due date. */
 .gridwrap {
   background: var(--white);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 8px;
   overflow: auto;
-  max-height: calc(100vh - 260px);
-  box-shadow: var(--shadow);
+  max-height: calc(100vh - 230px);
 }
 
 table.grid {
@@ -597,26 +699,105 @@ table.grid thead th {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: var(--cream);
+  background: var(--white);
   vertical-align: bottom;
-  padding: 8px 10px;
+  padding: 10px 10px 8px;
   text-align: left;
-  font-weight: 600;
-  color: var(--navy);
-  min-width: 108px;
-}
-
-table.grid thead th .cat {
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-}
-
-table.grid thead th .pts {
-  font-size: 0.74rem;
-  color: var(--text-mid);
   font-weight: 400;
+  color: var(--text);
+  width: 132px;
+  min-width: 132px;
+  max-width: 132px;
+  line-height: 1.35;
+}
+
+/* The assignment's name opens its editor; the dots beside it open the rest. */
+.colhead {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+button.colname {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.93rem;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  display: block;
+  border-radius: 0;
+}
+
+button.colname:hover:not(:disabled) {
+  background: none;
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.colmenu-button {
+  flex: none;
+  background: none;
+  border: 0;
+  color: var(--text-mid);
+  padding: 0 4px;
+  font-size: 1rem;
+  line-height: 1.2;
+  border-radius: 4px;
+}
+
+button.colmenu-button:hover:not(:disabled),
+button.colmenu-button[aria-expanded="true"] {
+  background: rgba(7, 51, 54, 0.08);
+  color: var(--navy);
+}
+
+.colmenu {
+  position: fixed;
+  z-index: 60;
+  width: 200px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(7, 51, 54, 0.14);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.colmenu button {
+  background: none;
+  border: 0;
+  color: var(--text);
+  font-weight: 400;
+  padding: 7px 10px;
+  border-radius: 6px;
+  white-space: normal;
+  text-align: left;
+}
+
+.colmenu button:hover:not(:disabled) {
+  background: rgba(7, 51, 54, 0.07);
+}
+
+table.grid thead th .meta {
+  margin-top: 3px;
+  font-size: 0.76rem;
+  color: var(--text-mid);
+}
+
+.catdot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: 1px;
 }
 
 table.grid .sticky-name {
@@ -624,34 +805,78 @@ table.grid .sticky-name {
   left: 0;
   z-index: 2;
   background: var(--white);
-  min-width: 190px;
+  min-width: 200px;
   padding: 8px 12px;
-  font-weight: 500;
-  border-right: 2px solid var(--border);
 }
 
 table.grid thead .sticky-name {
   z-index: 4;
-  background: var(--cream);
+  font-weight: 700;
 }
 
+/* The grade stays in view at the right however far the teacher scrolls. */
 table.grid .sticky-grade {
   position: sticky;
-  left: 190px;
+  right: 0;
   z-index: 2;
   background: var(--white);
-  min-width: 96px;
-  border-right: 2px solid var(--border);
-  padding: 6px 10px;
+  min-width: 112px;
+  border-left: 1px solid var(--border);
+  border-right: 0;
+  padding: 6px 12px;
 }
 
 table.grid thead .sticky-grade {
   z-index: 4;
-  background: var(--cream);
+  width: auto;
+  min-width: 112px;
+  max-width: none;
 }
 
-table.grid tbody tr:hover .sticky-name {
-  background: #fbfbf6;
+table.grid tbody tr:hover td {
+  background-color: #fbfbf6;
+}
+
+a.student-link {
+  text-decoration: none;
+}
+
+a.student-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Which work counts toward the grade. */
+table.grid tr.calc-row td {
+  padding: 7px 10px;
+}
+
+table.grid tr.calc-row:hover td {
+  background-color: var(--white);
+}
+
+.calc-pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px solid;
+}
+
+.calc-pill.in {
+  color: var(--good);
+  border-color: #b7dcc3;
+}
+
+.calc-pill.out {
+  color: var(--excused);
+  border-color: var(--border);
+}
+
+table.grid td.calc-total {
+  font-size: 0.82rem;
+  color: var(--text-mid);
+  line-height: 1.3;
 }
 
 .cell {
@@ -761,9 +986,9 @@ table.grid td.handed-in::after {
 .gradecell {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  justify-content: flex-end;
+  gap: 5px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .gradecell .pct {
@@ -771,9 +996,8 @@ table.grid td.handed-in::after {
 }
 
 .gradecell .letter {
-  font-family: var(--serif);
-  font-size: 1rem;
   color: var(--navy);
+  font-weight: 600;
 }
 
 .over100 {
@@ -1050,14 +1274,14 @@ table.grid tfoot td {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  background: var(--cream);
-  border-top: 2px solid var(--border);
+  background: #fafaf5;
+  border-top: 1px solid var(--border);
 }
 
 table.grid tfoot .sticky-name,
 table.grid tfoot .sticky-grade {
   z-index: 4;
-  background: var(--cream);
+  background: #fafaf5;
 }
 
 .footer-mean {

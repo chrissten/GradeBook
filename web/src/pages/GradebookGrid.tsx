@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams } from "react-router-dom";
 import { api, download } from "../api/client";
 import type { Assignment, Category, GradeCode, Gradebook, Grid, Score, Term } from "../api/types";
@@ -8,6 +9,7 @@ import { Dialog, Field, Spinner, errorMessage, percent, useToast } from "../comp
 import { useAuth } from "../auth/AuthContext";
 import { accessFor } from "../auth/roles";
 import { AssignmentEditor } from "../components/AssignmentEditor";
+import { GradebookHeader } from "../components/GradebookHeader";
 
 const key = (assignmentId: string, studentId: string) => `${assignmentId}:${studentId}`;
 
@@ -103,6 +105,121 @@ function classAverage(rows: Grid["rows"]): number | null {
   const graded = rows.map((r) => r.grade.percent).filter((p): p is number => p !== null);
   if (graded.length === 0) return null;
   return Math.round((graded.reduce((sum, p) => sum + p, 0) / graded.length) * 100) / 100;
+}
+
+/// "Aug 18", for a column heading. Due dates are whole days, so they are read as local dates.
+function shortDate(day: string) {
+  return new Date(`${day.slice(0, 10)}T00:00:00`).toLocaleDateString(
+    undefined,
+    { month: "short", day: "numeric" },
+  );
+}
+
+/// "88.0% · B", as the grade column reads.
+function GradeText({
+  percentValue,
+  letter,
+}: {
+  percentValue: number | null;
+  letter: string | null;
+}) {
+  return (
+    <div className="gradecell">
+      <span
+        className={`pct ${percentValue !== null && percentValue > 100 ? "over100" : ""}`}
+      >
+        {percent(percentValue)}
+      </span>
+      {letter && <span className="letter">· {letter}</span>}
+    </div>
+  );
+}
+
+/// The menu at the top right of each column: what a teacher does to a whole assignment.
+/// It opens on the page body, positioned from its button, so neither the grid's
+/// scrolling nor its pinned columns can clip or cover it.
+function ColumnMenu({
+  assignment,
+  onEdit,
+  onMarkRemaining,
+  onTogglePending,
+}: {
+  assignment: Assignment;
+  onEdit: () => void;
+  onMarkRemaining: () => void;
+  onTogglePending: () => void;
+}) {
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!at) return;
+    const close = () => setAt(null);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [at]);
+
+  const choose = (action: () => void) => () => {
+    setAt(null);
+    action();
+  };
+
+  return (
+    <>
+      <button
+        ref={button}
+        className="colmenu-button"
+        aria-label={`More for ${assignment.name}`}
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (at) return setAt(null);
+          const rect = button.current!.getBoundingClientRect();
+          setAt({ top: rect.bottom + 4, left: Math.max(8, rect.right - 200) });
+        }}
+      >
+        ⋯
+      </button>
+      {at &&
+        createPortal(
+          <div
+            className="colmenu"
+            role="menu"
+            style={{ top: at.top, left: at.left }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button role="menuitem" onClick={choose(onEdit)}>
+              Edit assignment
+            </button>
+            <button role="menuitem" onClick={choose(onMarkRemaining)}>
+              Mark remaining…
+            </button>
+            <button
+              role="menuitem"
+              onClick={choose(onTogglePending)}
+              title={
+                assignment.isPending
+                  ? "Take it out of the queue of work waiting to be marked"
+                  : "The work is in and waiting to be marked"
+              }
+            >
+              {assignment.isPending
+                ? "Not waiting to be marked"
+                : "Handed in, waiting to be marked"}
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
 }
 
 export function GradebookGrid() {
@@ -380,29 +497,38 @@ export function GradebookGrid() {
 
   const categoryById = new Map(categories.map((c) => [c.id, c]));
 
+  const included = grid.assignments.filter(
+    (a) => a.status === "PUBLISHED",
+  ).length;
+  const savingNow = Object.values(saving).includes("saving");
+  const unsaved = Object.values(saving).includes("error");
+
   return (
     <div className="stack">
-      <div className="pagehead">
-        <div>
-          <div className="crumb">
-            <Link to="/classes">Classes</Link>
-            {gradebook.sectionName ? ` · ${gradebook.sectionName}` : ""}
-          </div>
-          <h1>{gradebook.name}</h1>
-          <div className="small muted">
-            {grid.rows.length} students · {grid.assignments.length} assignments{period.scope === "year" ? "" : ` in ${period.label}`} ·{" "}
-            {gradebook.gradingMode === "WEIGHTED_CATEGORIES"
-              ? categories.map((c) => `${c.name} ${c.weight}%`).join(" · ")
-              : "Total points"}
-          </div>
-        </div>
+      <GradebookHeader
+        gradebook={gradebook}
+        subtitle={
+          <>
+            {[
+              gradebook.sectionName,
+              `${grid.rows.length} students`,
+              `${grid.assignments.length} assignments${period.scope === "year" ? "" : ` in ${period.label}`}`,
+              gradebook.gradingMode === "WEIGHTED_CATEGORIES"
+                ? categories.map((c) => `${c.name} ${c.weight}%`).join(", ")
+                : "Total points",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </>
+        }
+      />
+
+      <div className="gb-toolbar">
+        <PeriodPicker value={choice} terms={terms} onChange={setChoice} />
         <div className="row wrap">
-          <button className="secondary" onClick={togglePublish}>
-            {gradebook.publishGrades ? "Unpublish from families" : "Publish to families"}
-          </button>
-          <Link className="btn secondary" to={`/gradebooks/${gradebook.id}/import`}>
-            Bulk upload
-          </Link>
+          <span className={`save-state ${unsaved ? "bad" : ""}`} role="status">
+            {savingNow ? "Saving…" : unsaved ? "Not saved" : "Saved"}
+          </span>
           <button
             className="secondary"
             onClick={() =>
@@ -414,56 +540,38 @@ export function GradebookGrid() {
           >
             Export grades
           </button>
-          <Link className="btn secondary" to={`/gradebooks/${gradebook.id}/final-grades`}>
-            Final grades / remarks
-          </Link>
-          <Link className="btn" to={`/gradebooks/${gradebook.id}/setup`}>
-            Set up
-          </Link>
+          <button
+            className={gradebook.publishGrades ? "secondary" : undefined}
+            onClick={togglePublish}
+            title={
+              gradebook.publishGrades
+                ? "Families can see these grades"
+                : "Families cannot see these grades yet"
+            }
+          >
+            {gradebook.publishGrades
+              ? "Unpublish from families"
+              : "Publish to families"}
+          </button>
         </div>
       </div>
-
-      <div className="card" style={{ padding: "10px 14px" }}>
-        <PeriodPicker value={choice} terms={terms} onChange={setChoice} />
-        {period.scope !== "year" && (
-          <div className="small muted" style={{ marginTop: 6 }}>
-            Showing only the work due in this stretch, and the grades add up over just that work. Work with no due date shows under
-            the whole year.
-          </div>
-        )}
-      </div>
-
-      <div className="legend">
-        <span className="muted">
-          Type a number, or a letter — it completes to the code as you type.
-        </span>
-        <span>
-          <b className="legend-late">9L</b> late: the {latePenaltyPercent}% late penalty comes off the points
-        </span>
-        {(grid?.handIns.length ?? 0) > 0 && (
-          <span>
-            <b className="legend-handed-in">in</b> handed in, not marked yet (hover for when)
-          </span>
-        )}
-        {codes
-          .filter((c) => c.isActive)
-          .map((code) => (
-            <span key={code.id}>
-              <b style={{ color: code.color }}>{code.code}</b> {code.label}
-              {code.treatment === "PENDING" && " · stays out of the average, chased in the queue"}
-              {code.treatment === "ZERO" && " · counts as zero"}
-              {code.treatment === "EXCLUDED" && " · left out of the average"}
-            </span>
-          ))}
-      </div>
+      {period.scope !== "year" && (
+        <div className="small muted" style={{ marginTop: -6 }}>
+          Showing only the work due in this stretch, and the grades add up over
+          just that work. Work with no due date shows under the whole year.
+        </div>
+      )}
 
       {grid.assignments.length === 0 ? (
         <div className="card">
           <div className="empty">
             <h3>No assignments yet</h3>
             <div className="small">
-              <Link to={`/gradebooks/${gradebook.id}/setup`}>Set the gradebook up</Link> — preload a
-              term of work with its weights, or copy it in from another gradebook.
+              <Link to={`/gradebooks/${gradebook.id}/setup`}>
+                Set the gradebook up
+              </Link>{" "}
+              — preload a term of work with its weights, or copy it in from
+              another gradebook.
             </div>
           </div>
         </div>
@@ -472,89 +580,122 @@ export function GradebookGrid() {
           <table className="grid">
             <thead>
               <tr>
-                <th className="sticky-name">Student</th>
-                <th className="sticky-grade num">Grade</th>
+                <th className="sticky-name">Name</th>
                 {grid.assignments.map((assignment) => {
                   const category = assignment.categoryId
                     ? categoryById.get(assignment.categoryId)
                     : undefined;
+                  const waitingNames =
+                    waitingByAssignment.get(assignment.id) ?? [];
                   return (
                     <th key={assignment.id}>
-                      {category && (
-                        <div className="cat" style={{ color: category.color }}>
-                          {category.name}
-                        </div>
-                      )}
-                      <div>{assignment.name}</div>
-                      <div className="pts">
+                      <div className="colhead">
+                        <button
+                          className="colname"
+                          title="Change its name, points, weight, dates or status"
+                          onClick={() => setEditingAssignment(assignment)}
+                        >
+                          {assignment.name}
+                        </button>
+                        <ColumnMenu
+                          assignment={assignment}
+                          onEdit={() => setEditingAssignment(assignment)}
+                          onMarkRemaining={() => setMarkRemaining(assignment)}
+                          onTogglePending={() =>
+                            setPending(assignment, !assignment.isPending)
+                          }
+                        />
+                      </div>
+                      <div className="meta">
+                        {category && (
+                          <>
+                            <span
+                              className="catdot"
+                              style={{ background: category.color }}
+                            />
+                            {category.name} ·{" "}
+                          </>
+                        )}
                         {assignment.isExtraCredit
                           ? "extra credit"
                           : `${assignment.pointsPossible} pts`}
-                        {assignment.status === "DRAFT" && " · draft"}
+                        {assignment.dueOn &&
+                          ` · ${shortDate(assignment.dueOn)}`}
                       </div>
-                      {(waitingByAssignment.get(assignment.id)?.length ?? 0) > 0 ? (
+                      {waitingNames.length > 0 ? (
                         <div
                           className="chip handed-in"
-                          style={{ marginBottom: 4 }}
-                          title={`Handed in, not marked yet: ${waitingByAssignment.get(assignment.id)!.join(", ")}`}
+                          style={{ marginTop: 4 }}
+                          title={`Handed in, not marked yet: ${waitingNames.join(", ")}`}
                         >
-                          {waitingByAssignment.get(assignment.id)!.length} handed in · not marked
+                          {waitingNames.length} handed in · not marked
                         </div>
                       ) : (
                         assignment.isPending && (
-                          <div className="chip pending" style={{ marginBottom: 4 }}>
+                          <div
+                            className="chip pending"
+                            style={{ marginTop: 4 }}
+                          >
                             handed in · not marked
                           </div>
                         )
                       )}
                       {(assignment.homeworkCount ?? 0) > 0 && (
-                        <div className="small" style={{ marginBottom: 4 }}>
+                        <div className="small" style={{ marginTop: 4 }}>
                           <Link to={`/homework?assignmentId=${assignment.id}`}>
                             {assignment.homeworkCount} in the dropbox
                           </Link>
                         </div>
                       )}
-                      <div className="row" style={{ gap: 2 }}>
-                        <button
-                          className="ghost small"
-                          style={{ padding: "2px 4px", fontSize: "0.72rem" }}
-                          title="Change its name, points, weight, dates or status"
-                          aria-label={`Edit ${assignment.name}`}
-                          onClick={() => setEditingAssignment(assignment)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="ghost small"
-                          style={{ padding: "2px 4px", fontSize: "0.72rem" }}
-                          onClick={() => setMarkRemaining(assignment)}
-                        >
-                          Mark remaining…
-                        </button>
-                        <button
-                          className="ghost small"
-                          style={{ padding: "2px 4px", fontSize: "0.72rem" }}
-                          title={
-                            assignment.isPending
-                              ? "Take it out of the queue of work waiting to be marked"
-                              : "The work is in and waiting to be marked"
-                          }
-                          onClick={() => setPending(assignment, !assignment.isPending)}
-                        >
-                          {assignment.isPending ? "Not waiting" : "Handed in"}
-                        </button>
-                      </div>
                     </th>
                   );
                 })}
+                <th className="sticky-grade">Grade</th>
               </tr>
             </thead>
             <tbody>
+              {/* Which work counts toward the grade, the way SchoolCues' Calculation row shows it. */}
+              <tr className="calc-row">
+                <td className="sticky-name">Calculation</td>
+                {grid.assignments.map((assignment) => (
+                  <td key={assignment.id}>
+                    {assignment.status === "PUBLISHED" ? (
+                      <span
+                        className="calc-pill in"
+                        title={
+                          assignment.isExtraCredit
+                            ? "Counts as extra credit"
+                            : "Counts toward the grade"
+                        }
+                      >
+                        {assignment.isExtraCredit ? "Extra credit" : "Included"}
+                      </span>
+                    ) : (
+                      <span
+                        className="calc-pill out"
+                        title="A draft: publish it to count it"
+                      >
+                        Draft
+                      </span>
+                    )}
+                  </td>
+                ))}
+                <td className="sticky-grade calc-total">
+                  {included} of {grid.assignments.length} included
+                </td>
+              </tr>
               {grid.rows.map((row, rowIndex) => (
                 <tr key={row.student.id}>
                   <td className="sticky-name">
-                    {row.student.displayName}
-                    {(row.grade.pending > 0 || row.grade.missing > 0 || waitingByStudent.has(row.student.id)) && (
+                    <Link
+                      className="student-link"
+                      to={`/students/${row.student.id}`}
+                    >
+                      {row.student.displayName}
+                    </Link>
+                    {(row.grade.pending > 0 ||
+                      row.grade.missing > 0 ||
+                      waitingByStudent.has(row.student.id)) && (
                       <div className="small" style={{ marginTop: 2 }}>
                         {waitingByStudent.has(row.student.id) && (
                           <span className="chip handed-in">
@@ -562,23 +703,17 @@ export function GradebookGrid() {
                           </span>
                         )}{" "}
                         {row.grade.pending > 0 && (
-                          <span className="chip pending">{row.grade.pending} pending</span>
+                          <span className="chip pending">
+                            {row.grade.pending} pending
+                          </span>
                         )}{" "}
                         {row.grade.missing > 0 && (
-                          <span className="chip missing">{row.grade.missing} missing</span>
+                          <span className="chip missing">
+                            {row.grade.missing} missing
+                          </span>
                         )}
                       </div>
                     )}
-                  </td>
-                  <td className="sticky-grade">
-                    <div className="gradecell">
-                      <span
-                        className={`pct ${row.grade.percent !== null && row.grade.percent > 100 ? "over100" : ""}`}
-                      >
-                        {percent(row.grade.percent)}
-                      </span>
-                      <span className="letter">{row.grade.letter ?? ""}</span>
-                    </div>
                   </td>
                   {grid.assignments.map((assignment, columnIndex) => {
                     const cellKey = key(assignment.id, row.student.id);
@@ -587,20 +722,34 @@ export function GradebookGrid() {
                     const requested = excuseByCell.get(cellKey);
                     const waiting = waitingByCell.get(cellKey);
                     return (
-                      <td key={assignment.id} className={waiting ? "handed-in" : undefined}>
+                      <td
+                        key={assignment.id}
+                        className={waiting ? "handed-in" : undefined}
+                      >
                         <input
                           className={`cell ${cellClass(score, codes)} ${state ?? ""} ${requested ? "excuse-requested" : ""} ${waiting && !waiting.marked ? "handed-in" : ""}`}
-                          placeholder={requested ? `${requested.code}?` : waiting ? "in" : undefined}
+                          placeholder={
+                            requested
+                              ? `${requested.code}?`
+                              : waiting
+                                ? "in"
+                                : undefined
+                          }
                           data-cell={`${rowIndex}-${columnIndex}`}
                           value={drafts[cellKey] ?? displayValue(score)}
                           onChange={(e) =>
                             setDrafts((d) => ({
                               ...d,
-                              [cellKey]: autocompleteCode(e.target.value, codes),
+                              [cellKey]: autocompleteCode(
+                                e.target.value,
+                                codes,
+                              ),
                             }))
                           }
                           onFocus={(e) => e.currentTarget.select()}
-                          onBlur={(e) => save(assignment.id, row.student.id, e.target.value)}
+                          onBlur={(e) =>
+                            save(assignment.id, row.student.id, e.target.value)
+                          }
                           onKeyDown={(e) => {
                             if (e.key === "Enter") e.currentTarget.blur();
                             onCellKeyDown(e, rowIndex, columnIndex);
@@ -611,7 +760,12 @@ export function GradebookGrid() {
                               : waiting
                                 ? `${waiting.marked ? "Handed in again" : "Handed in"} ${handedInWhen(waiting.lastHandedInAt)}${waiting.count > 1 ? ` (${waiting.count} hand-ins)` : ""}, ${waiting.marked ? "after this mark was given. Change the mark, or tick the hand-in Completed on the Homework screen if it stands" : "not marked yet"}${score?.comment ? `\n${score.comment}` : ""}`
                                 : [
-                                    score?.isLate && score.points !== null ? lateNote(score.points, latePenaltyPercent) : null,
+                                    score?.isLate && score.points !== null
+                                      ? lateNote(
+                                          score.points,
+                                          latePenaltyPercent,
+                                        )
+                                      : null,
                                     score?.comment ?? null,
                                   ]
                                     .filter(Boolean)
@@ -622,6 +776,12 @@ export function GradebookGrid() {
                       </td>
                     );
                   })}
+                  <td className="sticky-grade">
+                    <GradeText
+                      percentValue={row.grade.percent}
+                      letter={row.grade.letter}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -629,11 +789,6 @@ export function GradebookGrid() {
               <tr>
                 <td className="sticky-name">
                   <strong>Class average</strong>
-                </td>
-                <td className="sticky-grade">
-                  <div className="gradecell">
-                    <span className="pct">{percent(classAverage(grid.rows))}</span>
-                  </div>
                 </td>
                 {grid.assignments.map((assignment) => {
                   const mean = assignmentAverage(assignment, grid.rows, codes);
@@ -645,11 +800,44 @@ export function GradebookGrid() {
                     </td>
                   );
                 })}
+                <td className="sticky-grade">
+                  <GradeText
+                    percentValue={classAverage(grid.rows)}
+                    letter={null}
+                  />
+                </td>
               </tr>
             </tfoot>
           </table>
         </div>
       )}
+
+      <div className="legend">
+        <span className="muted">
+          Type a number, or a letter — it completes to the code as you type.
+        </span>
+        <span>
+          <b className="legend-late">9L</b> late: the {latePenaltyPercent}% late
+          penalty comes off the points
+        </span>
+        {(grid?.handIns.length ?? 0) > 0 && (
+          <span>
+            <b className="legend-handed-in">in</b> handed in, not marked yet
+            (hover for when)
+          </span>
+        )}
+        {codes
+          .filter((c) => c.isActive)
+          .map((code) => (
+            <span key={code.id}>
+              <b style={{ color: code.color }}>{code.code}</b> {code.label}
+              {code.treatment === "PENDING" &&
+                " · stays out of the average, chased in the queue"}
+              {code.treatment === "ZERO" && " · counts as zero"}
+              {code.treatment === "EXCLUDED" && " · left out of the average"}
+            </span>
+          ))}
+      </div>
 
       {askReason && (
         <ExcuseReasonDialog

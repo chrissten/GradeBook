@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Assignment, Category, Gradebook, PlanRole } from "../api/types";
 import { Dialog, Field, Spinner, errorMessage, useAsync, useToast } from "../components/common";
 import { AssignmentEditor } from "../components/AssignmentEditor";
+import { GradebookHeader } from "../components/GradebookHeader";
 import { dayOnly } from "../api/calendar";
 
 export function GradebookSetup() {
@@ -104,30 +105,24 @@ export function GradebookSetup() {
 
   return (
     <div className="stack">
-      <div className="pagehead">
-        <div>
-          <div className="crumb">
-            <Link to={`/gradebooks/${gradebookId}`}>{data.gradebook.name}</Link>
-          </div>
-          <h1>Set up</h1>
-        </div>
-        <div className="row wrap">
-          {data.gradebook.followsPlan && (
-            <button className="secondary" onClick={syncNow}>
-              Update from lesson plan
+      <GradebookHeader
+        gradebook={data.gradebook}
+        actions={
+          <>
+            {data.gradebook.followsPlan && (
+              <button className="secondary" onClick={syncNow}>
+                Update from lesson plan
+              </button>
+            )}
+            <button className="secondary" onClick={() => setDialog("copy")}>
+              Copy from another gradebook
             </button>
-          )}
-          <button className="secondary" onClick={() => setDialog("copy")}>
-            Copy from another gradebook
-          </button>
-          <button className="secondary" onClick={() => setDialog("template")}>
-            Save as template
-          </button>
-          <Link className="btn secondary" to={`/gradebooks/${gradebookId}`}>
-            Back to the grid
-          </Link>
-        </div>
-      </div>
+            <button className="secondary" onClick={() => setDialog("template")}>
+              Save as template
+            </button>
+          </>
+        }
+      />
 
       <div className="card">
         <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>

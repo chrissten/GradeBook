@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api, download } from "../api/client";
-import type { ImportPreview } from "../api/types";
-import { errorMessage, useToast } from "../components/common";
+import type { Gradebook, ImportPreview } from "../api/types";
+import { errorMessage, useAsync, useToast } from "../components/common";
+import { GradebookHeader } from "../components/GradebookHeader";
 
 /// Upload, look, then commit. The preview is the point of the screen: a
 /// spreadsheet quietly overwriting a term of marks is the failure worth spending
@@ -13,6 +14,10 @@ export function ImportGrades() {
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
 
+  const gradebook = useAsync(
+    () => api<{ gradebook: Gradebook }>(`/gradebooks/${gradebookId}`).then((r) => r.gradebook),
+    [gradebookId],
+  );
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,22 +63,22 @@ export function ImportGrades() {
 
   return (
     <div className="stack">
-      <div className="pagehead">
-        <div>
-          <div className="crumb">
-            <Link to={`/gradebooks/${gradebookId}`}>Back to the grid</Link>
-          </div>
-          <h1>Bulk upload</h1>
-        </div>
-        <button
-          className="secondary"
-          onClick={() =>
-            download(`/gradebooks/${gradebookId}/imports/template.xlsx`, "gradebook.xlsx")
+      {gradebook.data && (
+        <GradebookHeader
+          gradebook={gradebook.data}
+          subtitle="Bulk upload · fill in the class spreadsheet, then check it here before anything changes"
+          actions={
+            <button
+              className="secondary"
+              onClick={() =>
+                download(`/gradebooks/${gradebookId}/imports/template.xlsx`, "gradebook.xlsx")
+              }
+            >
+              Download the class spreadsheet
+            </button>
           }
-        >
-          Download the class spreadsheet
-        </button>
-      </div>
+        />
+      )}
 
       {error && <div className="notice error">{error}</div>}
 

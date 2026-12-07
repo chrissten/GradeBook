@@ -95,6 +95,31 @@ jQuery 1.5.1 under a 4 KB custom stylesheet. Module tiles are a flat 90×70 bloc
 square corners, dark glyph, hard offset shadow. We keep that tile geometry and the
 two-line tab, in Duc in Altum's palette rather than theirs.
 
+## The new look (December 2026)
+
+SchoolCues redesigned the portal. Sign-in moved to `portal.schoolcues.com/sign-in`,
+behind a bot check, and the Grade Book now lives at
+`/learning/gradebook/<id>/grade-entry`. Read from a printed copy of a Physics
+Grade Entry page (2026-12-07): it is a Tailwind-style app set in Lato, white
+throughout, with slate hairlines (`#e2e8f0`), dark slate text (`#0f172b`) and one blue
+accent (`#0068db`) for the active tab and the student links.
+
+- **Head:** a back arrow, the class in bold ("Physics (PHY-1-26)"), and one line of
+  facts under it ("PHY-1 · 2026-2027 Sem-Qtr · High School Courses v29").
+- **Tabs:** Assignments · Grade Entry · Reports, plain text between two hairlines,
+  with the active one shown in blue.
+- **Toolbar:** an assignment filter on the left, and a "Saved" status and **Release
+  Grades** on the right.
+- **Grid:** Name on the left and Grade pinned on the right ("88% · B"). Each column is
+  headed by the assignment's name over a small line reading *category · points ·
+  due date*, with a menu icon beside it. Under the head is a **Calculation** row
+  holding a green outlined "Included" pill per assignment and "44 of 57 included"
+  under Grade. "No Credit" now shows written out in the cell.
+
+Ours copies that layout in Duc in Altum's colours and faces: the tabs are
+Assignments (our setup) · Grade Entry · Final Grades · Bulk Upload. The Calculation
+row reads Included, Extra credit or Draft, because only published work counts.
+
 ## The grid in use
 
 Column headers carry, stacked: category, assignment name, due date, points
