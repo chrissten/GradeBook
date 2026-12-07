@@ -35,18 +35,54 @@ export const codeRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: "The grade codes this school uses",
         security: [{ bearerAuth: [] }],
         querystring: z.object({ includeInactive: z.coerce.boolean().default(false) }),
-        response: { 200: z.object({ codes: z.array(codeSchema) }) },
+        response: {
+          200: z.object({
+            codes: z.array(codeSchema),
+            /// What a mark flagged late loses, in percent.
+            latePenaltyPercent: z.number(),
+          }),
+        },
       },
     },
     async (request) => {
-      const codes = await prisma.gradeCode.findMany({
-        where: {
-          schoolId: request.caller.schoolId,
-          isActive: request.query.includeInactive ? undefined : true,
-        },
-        orderBy: [{ position: "asc" }, { code: "asc" }],
+      const [codes, school] = await Promise.all([
+        prisma.gradeCode.findMany({
+          where: {
+            schoolId: request.caller.schoolId,
+            isActive: request.query.includeInactive ? undefined : true,
+          },
+          orderBy: [{ position: "asc" }, { code: "asc" }],
+        }),
+        prisma.school.findUniqueOrThrow({
+          where: { id: request.caller.schoolId },
+          select: { latePenaltyPercent: true },
+        }),
+      ]);
+      return { codes: codes.map(serializeCode), latePenaltyPercent: Number(school.latePenaltyPercent) };
+    },
+  );
+
+  app.put(
+    "/codes/late-penalty",
+    {
+      schema: {
+        tags: ["codes"],
+        summary: "Set the school's late penalty",
+        description:
+          "The percentage a mark flagged late loses. Marks already flagged late follow the new value, as every average is worked out afresh.",
+        security: [{ bearerAuth: [] }],
+        body: z.object({ latePenaltyPercent: z.number().min(0).max(100) }),
+        response: { 200: z.object({ latePenaltyPercent: z.number() }), 403: errorSchema },
+      },
+    },
+    async (request) => {
+      requireAdmin(request.caller);
+      const school = await prisma.school.update({
+        where: { id: request.caller.schoolId },
+        data: { latePenaltyPercent: request.body.latePenaltyPercent },
+        select: { latePenaltyPercent: true },
       });
-      return { codes: codes.map(serializeCode) };
+      return { latePenaltyPercent: Number(school.latePenaltyPercent) };
     },
   );
 

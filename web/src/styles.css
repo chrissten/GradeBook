@@ -33,6 +33,7 @@
   --missing: #b91c1c;
   --absent: #b45309;
   --excused: #64748b;
+  --handed-in: #0e7490;
   --good: #15803d;
 
   --radius: 10px;
@@ -495,6 +496,11 @@ textarea:focus {
   color: var(--missing);
 }
 
+.chip.handed-in {
+  background: rgba(14, 116, 144, 0.12);
+  color: var(--handed-in);
+}
+
 table.list {
   width: 100%;
   border-collapse: collapse;
@@ -701,6 +707,47 @@ table.grid tbody tr:hover .sticky-name {
 .cell.excuse-requested::placeholder {
   color: var(--excused);
   opacity: 1;
+}
+
+/* Work a student has handed in that is not marked yet. An empty cell reads "in"; a cell whose
+   mark is older than the latest hand-in keeps its mark and gets the corner flag. */
+table.grid td.handed-in {
+  position: relative;
+}
+
+table.grid td.handed-in::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 9px 9px 0;
+  border-color: transparent var(--handed-in) transparent transparent;
+  pointer-events: none;
+}
+
+.cell.handed-in {
+  background: rgba(14, 116, 144, 0.08);
+}
+
+.cell.handed-in::placeholder {
+  color: var(--handed-in);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.legend-handed-in {
+  color: var(--handed-in);
+}
+
+/* Points handed in late: shown as typed ("9L"), with the late penalty taken off in the grade. */
+.cell.late {
+  color: var(--absent);
+  font-weight: 600;
+}
+
+.legend-late {
+  color: var(--absent);
 }
 
 .cell.saving {

@@ -321,6 +321,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
                 isExtraCredit: z.boolean(),
                 dueOn: z.string().nullable(),
                 points: z.number().nullable(),
+                isLate: z.boolean(),
                 code: z.string().nullable(),
                 comment: z.string().nullable(),
                 /// The teacher has the work and has not marked it yet.
@@ -395,6 +396,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
             isExtraCredit: assignment.isExtraCredit,
             dueOn: assignment.dueOn,
             points: score?.points ?? null,
+            isLate: score?.isLate ?? false,
             code: score?.code ?? null,
             comment: score?.comment ?? null,
             isPending: assignment.isPending,

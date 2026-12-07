@@ -20,6 +20,8 @@ interface FamilyDetail {
     isExtraCredit: boolean;
     dueOn: string | null;
     points: number | null;
+    /// Handed in late: the school's late penalty comes off these points in the grade.
+    isLate: boolean;
     code: string | null;
     comment: string | null;
     isPending: boolean;
@@ -113,6 +115,11 @@ export function FamilyClassDetail() {
                   {assignment.points !== null ? (
                     <span className={assignment.points > assignment.pointsPossible ? "over100" : ""}>
                       {assignment.points} / {assignment.pointsPossible}
+                      {assignment.isLate && (
+                        <span className="chip" style={{ marginLeft: 6 }} title="Handed in late: the late penalty comes off in the grade">
+                          late
+                        </span>
+                      )}
                     </span>
                   ) : assignment.code ? (
                     <span className="chip">{assignment.code}</span>

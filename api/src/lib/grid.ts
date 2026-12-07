@@ -1,7 +1,7 @@
 import { prisma } from "./prisma.js";
 import { periodDates, type Period } from "./period.js";
 import { FAMILY_VISIBLE_ASSIGNMENT } from "./visibility.js";
-import { calculateStudentGrade, type StudentGrade } from "./grades.js";
+import { calculateStudentGrade, markPenalty, type StudentGrade } from "./grades.js";
 import {
   serializeAssignment,
   serializeCategory,
@@ -32,8 +32,10 @@ export async function loadGrid(options: GridOptions) {
     include: {
       categories: { orderBy: { position: "asc" } },
       scale: { include: { bands: true } },
+      school: { select: { latePenaltyPercent: true } },
     },
   });
+  const latePenaltyPercent = Number(gradebook.school.latePenaltyPercent);
 
   const [assignments, enrollments] = await Promise.all([
     prisma.assignment.findMany({
@@ -81,6 +83,45 @@ export async function loadGrid(options: GridOptions) {
         include: { code: { select: { code: true } } },
       });
 
+  // Work each student has handed in for each assignment (through the dropbox, or filed by a
+  // teacher for them), so a cell can say "handed in, not marked yet". Only hand-ins matched to a
+  // child on the class list count: a typed name that matched nobody has no row to show it on.
+  // Staff only: it is the teacher's to-do, like the pending queue.
+  const handInRecords = publishedOnly
+    ? []
+    : await prisma.dropboxSubmission.findMany({
+        where: {
+          assignmentId: { in: assignments.map((a) => a.id) },
+          studentId: { in: enrollments.map((e) => e.studentId) },
+        },
+        select: { assignmentId: true, studentId: true, createdAt: true, completedAt: true },
+      });
+  // `lastOpenAt` leaves out hand-ins a teacher ticked Completed on the Homework screen: that is how
+  // a late hand-in is dismissed when the mark already given stands.
+  const handIns = new Map<
+    string,
+    { assignmentId: string; studentId: string; count: number; lastAt: Date; lastOpenAt: Date | null }
+  >();
+  for (const record of handInRecords) {
+    if (!record.assignmentId || !record.studentId) continue;
+    const key = `${record.assignmentId}:${record.studentId}`;
+    const entry = handIns.get(key);
+    const open = record.completedAt === null ? record.createdAt : null;
+    if (!entry) {
+      handIns.set(key, {
+        assignmentId: record.assignmentId,
+        studentId: record.studentId,
+        count: 1,
+        lastAt: record.createdAt,
+        lastOpenAt: open,
+      });
+    } else {
+      entry.count += 1;
+      if (record.createdAt > entry.lastAt) entry.lastAt = record.createdAt;
+      if (open && (!entry.lastOpenAt || open > entry.lastOpenAt)) entry.lastOpenAt = open;
+    }
+  }
+
   const scoresByStudent = new Map<string, typeof scores>();
   for (const score of scores) {
     const list = scoresByStudent.get(score.studentId) ?? [];
@@ -120,9 +161,16 @@ export async function loadGrid(options: GridOptions) {
         assignmentId: s.assignmentId,
         points: s.points === null ? null : Number(s.points),
         treatment: s.code?.treatment ?? null,
-        penaltyPercent: s.code?.penaltyPercent === undefined || s.code?.penaltyPercent === null
-          ? null
-          : Number(s.code.penaltyPercent),
+        penaltyPercent: markPenalty(
+          {
+            isLate: s.isLate,
+            codePenaltyPercent:
+              s.code?.penaltyPercent === undefined || s.code?.penaltyPercent === null
+                ? null
+                : Number(s.code.penaltyPercent),
+          },
+          latePenaltyPercent,
+        ),
       })),
       bands,
     });
@@ -143,6 +191,13 @@ export async function loadGrid(options: GridOptions) {
       studentId: r.studentId,
       code: r.code.code,
       reason: r.reason,
+    })),
+    handIns: [...handIns.values()].map((h) => ({
+      assignmentId: h.assignmentId,
+      studentId: h.studentId,
+      count: h.count,
+      lastHandedInAt: h.lastAt.toISOString(),
+      lastOpenHandedInAt: h.lastOpenAt?.toISOString() ?? null,
     })),
     rows,
   };

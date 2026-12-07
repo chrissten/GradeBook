@@ -51,9 +51,11 @@ export function headerRow(sheet: ExcelJS.Worksheet, headers: (string | number)[]
 }
 
 /// What one mark reads as in a report: the number, the code, or nothing at all.
-export function markText(score: { points: number | null; code: string | null } | undefined) {
+export function markText(
+  score: { points: number | null; code: string | null; isLate?: boolean } | undefined,
+) {
   if (!score) return "";
-  if (score.points !== null) return score.points;
+  if (score.points !== null) return score.isLate ? `${score.points} (late)` : score.points;
   return score.code ?? "";
 }
 

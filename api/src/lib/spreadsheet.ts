@@ -131,6 +131,8 @@ export function matchStudent(
 export interface CellReading {
   points: number | null;
   codeId: string | null;
+  /// Points written with "L" or "late" after them ("9L", "9 late"): handed in late.
+  isLate: boolean;
   skip: boolean;
   error?: string;
 }
@@ -138,31 +140,48 @@ export interface CellReading {
 /// Turns one cell into a mark. A blank cell is left alone rather than cleared —
 /// a spreadsheet with a gap in it usually means "I did not grade that one", not
 /// "delete what is there".
+/// "9L", "9 l", "9 late" (any case): nine points, handed in late. Null for anything else. The grid
+/// reads the same thing as you type it.
+export function readLatePoints(text: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)\s*(?:l|late)$/i.exec(text.trim());
+  return match ? Number(match[1]) : null;
+}
+
+/// How a mark is written in a cell, so a downloaded sheet reads back in as the same mark.
+export function markText(mark: { points: number | null; isLate: boolean; code: string | null }) {
+  if (mark.points !== null) return mark.isLate ? `${mark.points}L` : mark.points;
+  return mark.code ?? "";
+}
+
 export function readCell(
   raw: string | number | null,
   codes: { id: string; code: string; label: string }[],
 ): CellReading {
-  if (raw === null) return { points: null, codeId: null, skip: true };
+  if (raw === null) return { points: null, codeId: null, isLate: false, skip: true };
   const text = String(raw).trim();
-  if (text === "") return { points: null, codeId: null, skip: true };
+  if (text === "") return { points: null, codeId: null, isLate: false, skip: true };
 
   // An explicit dash is the one way to say "clear this mark".
-  if (text === "-" || text === "—") return { points: null, codeId: null, skip: false };
+  if (text === "-" || text === "—") return { points: null, codeId: null, isLate: false, skip: false };
 
-  if (typeof raw === "number") return { points: raw, codeId: null, skip: false };
+  if (typeof raw === "number") return { points: raw, codeId: null, isLate: false, skip: false };
+
+  const late = readLatePoints(text);
+  if (late !== null) return { points: late, codeId: null, isLate: true, skip: false };
 
   const numeric = Number(text.replace(/[%\s]/g, ""));
-  if (!Number.isNaN(numeric) && text !== "") return { points: numeric, codeId: null, skip: false };
+  if (!Number.isNaN(numeric) && text !== "") return { points: numeric, codeId: null, isLate: false, skip: false };
 
   const match = codes.find(
     (c) =>
       c.code.toLowerCase() === text.toLowerCase() || c.label.toLowerCase() === text.toLowerCase(),
   );
-  if (match) return { points: null, codeId: match.id, skip: false };
+  if (match) return { points: null, codeId: match.id, isLate: false, skip: false };
 
   return {
     points: null,
     codeId: null,
+    isLate: false,
     skip: true,
     error: `"${text}" is neither a number nor one of this school's grade codes`,
   };

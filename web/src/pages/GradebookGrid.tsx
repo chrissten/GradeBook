@@ -14,9 +14,14 @@ const key = (assignmentId: string, studentId: string) => `${assignmentId}:${stud
 /// How a mark is written into a cell, and how it reads back out. A number is
 /// points; anything else is matched against the school's own codes, so a teacher
 /// types "ABS" for absent and "MWP" for missing work without leaving the keyboard.
+/// "on Dec 3", for a cell's tooltip.
+function handedInWhen(iso: string) {
+  return `on ${new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+}
+
 function displayValue(score: Score | undefined) {
   if (!score) return "";
-  if (score.points !== null) return String(score.points);
+  if (score.points !== null) return score.isLate ? `${score.points}L` : String(score.points);
   return score.code ?? "";
 }
 
@@ -35,23 +40,34 @@ function autocompleteCode(raw: string, codes: GradeCode[]) {
   return matches[0].code;
 }
 
+/// A number, a number with L after it for late work ("9L", "9 late"), or a code. The API reads
+/// spreadsheet cells the same way.
 function parseEntry(raw: string, codes: GradeCode[]) {
   const text = raw.trim();
-  if (text === "") return { points: null, codeId: null };
+  if (text === "") return { points: null, codeId: null, isLate: false };
+
+  const late = /^(\d+(?:\.\d+)?)\s*(?:l|late)$/i.exec(text);
+  if (late) return { points: Number(late[1]), codeId: null, isLate: true };
 
   const numeric = Number(text);
-  if (!Number.isNaN(numeric) && text !== "-") return { points: numeric, codeId: null };
+  if (!Number.isNaN(numeric) && text !== "-") return { points: numeric, codeId: null, isLate: false };
 
   const code = codes.find(
     (c) => c.code.toLowerCase() === text.toLowerCase() || c.label.toLowerCase() === text.toLowerCase(),
   );
-  if (code) return { points: null, codeId: code.id };
+  if (code) return { points: null, codeId: code.id, isLate: false };
   return null;
+}
+
+/// "Late: 9 less 10% = 8.1", for a late cell's tooltip.
+function lateNote(points: number, latePenaltyPercent: number) {
+  const counted = Math.round(points * (1 - latePenaltyPercent / 100) * 100) / 100;
+  return `Late: ${points} less the ${latePenaltyPercent}% late penalty = ${counted}`;
 }
 
 function cellClass(score: Score | undefined, codes: GradeCode[]) {
   if (!score) return "";
-  if (score.points !== null) return "";
+  if (score.points !== null) return score.isLate ? "late" : "";
   const code = codes.find((c) => c.id === score.codeId);
   if (!code) return "";
   if (code.treatment === "PENDING") return "code pending";
@@ -99,6 +115,7 @@ export function GradebookGrid() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [grid, setGrid] = useState<Grid | null>(null);
   const [codes, setCodes] = useState<GradeCode[]>([]);
+  const [latePenaltyPercent, setLatePenaltyPercent] = useState(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   /// A class is one gradebook for the whole year; this chooses how much of it to look at.
@@ -127,7 +144,7 @@ export function GradebookGrid() {
           `/gradebooks/${gradebookId}`,
         ),
         api<Grid>(gridUrl),
-        api<{ codes: GradeCode[] }>("/codes"),
+        api<{ codes: GradeCode[]; latePenaltyPercent: number }>("/codes"),
         api<{ terms: Term[] }>("/terms").catch(() => ({ terms: [] as Term[] })),
       ]);
       setTerms(termData.terms);
@@ -135,6 +152,7 @@ export function GradebookGrid() {
       setCategories(detail.categories);
       setGrid(gridData);
       setCodes(codeData.codes);
+      setLatePenaltyPercent(codeData.latePenaltyPercent);
       setError(null);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -175,6 +193,54 @@ export function GradebookGrid() {
     return map;
   }, [grid]);
 
+  /// Work a student has handed in that is not marked yet: a hand-in with no mark in the cell, or
+  /// one that arrived after the mark was last changed (a late hand-in over MWP, say). Typing a
+  /// mark clears it, because the new mark is newer than the hand-in; so does ticking the hand-in
+  /// Completed on the Homework screen, for when the mark already given stands.
+  const waitingByCell = useMemo(() => {
+    const map = new Map<string, { count: number; lastHandedInAt: string; marked: boolean }>();
+    for (const handIn of grid?.handIns ?? []) {
+      const cellKey = key(handIn.assignmentId, handIn.studentId);
+      const score = scoreMap.get(cellKey);
+      const marked = !!score && (score.points !== null || score.codeId !== null);
+      if (
+        marked &&
+        score &&
+        (!handIn.lastOpenHandedInAt || new Date(score.updatedAt) >= new Date(handIn.lastOpenHandedInAt))
+      ) {
+        continue;
+      }
+      map.set(cellKey, { count: handIn.count, lastHandedInAt: handIn.lastHandedInAt, marked });
+    }
+    return map;
+  }, [grid, scoreMap]);
+
+  const studentNames = useMemo(
+    () => new Map((grid?.rows ?? []).map((row) => [row.student.id, row.student.displayName])),
+    [grid],
+  );
+
+  /// Who is waiting to be marked on each assignment, and how many each student has waiting.
+  const waitingByAssignment = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const cellKey of waitingByCell.keys()) {
+      const [assignmentId, studentId] = cellKey.split(":");
+      const list = map.get(assignmentId) ?? [];
+      list.push(studentNames.get(studentId) ?? "A student");
+      map.set(assignmentId, list);
+    }
+    return map;
+  }, [waitingByCell, studentNames]);
+
+  const waitingByStudent = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const cellKey of waitingByCell.keys()) {
+      const studentId = cellKey.split(":")[1];
+      map.set(studentId, (map.get(studentId) ?? 0) + 1);
+    }
+    return map;
+  }, [waitingByCell]);
+
   /// "The work is in, I have not marked it yet." It changes no mark and no
   /// average — there is nothing recorded either way — but it puts the column in
   /// the teacher's queue and tells families their work arrived. Filling in the
@@ -214,7 +280,7 @@ export function GradebookGrid() {
     const parsed = parseEntry(raw, codes);
     if (!parsed) {
       setSaving((s) => ({ ...s, [cellKey]: "error" }));
-      toast.show(`"${raw}" is neither a number nor one of your grade codes`, "bad");
+      toast.show(`"${raw}" is neither a number, a late mark like 9L, nor one of your grade codes`, "bad");
       return;
     }
 
@@ -371,6 +437,14 @@ export function GradebookGrid() {
         <span className="muted">
           Type a number, or a letter — it completes to the code as you type.
         </span>
+        <span>
+          <b className="legend-late">9L</b> late: the {latePenaltyPercent}% late penalty comes off the points
+        </span>
+        {(grid?.handIns.length ?? 0) > 0 && (
+          <span>
+            <b className="legend-handed-in">in</b> handed in, not marked yet (hover for when)
+          </span>
+        )}
         {codes
           .filter((c) => c.isActive)
           .map((code) => (
@@ -418,10 +492,20 @@ export function GradebookGrid() {
                           : `${assignment.pointsPossible} pts`}
                         {assignment.status === "DRAFT" && " · draft"}
                       </div>
-                      {assignment.isPending && (
-                        <div className="chip pending" style={{ marginBottom: 4 }}>
-                          handed in · not marked
+                      {(waitingByAssignment.get(assignment.id)?.length ?? 0) > 0 ? (
+                        <div
+                          className="chip handed-in"
+                          style={{ marginBottom: 4 }}
+                          title={`Handed in, not marked yet: ${waitingByAssignment.get(assignment.id)!.join(", ")}`}
+                        >
+                          {waitingByAssignment.get(assignment.id)!.length} handed in · not marked
                         </div>
+                      ) : (
+                        assignment.isPending && (
+                          <div className="chip pending" style={{ marginBottom: 4 }}>
+                            handed in · not marked
+                          </div>
+                        )
                       )}
                       {(assignment.homeworkCount ?? 0) > 0 && (
                         <div className="small" style={{ marginBottom: 4 }}>
@@ -470,8 +554,13 @@ export function GradebookGrid() {
                 <tr key={row.student.id}>
                   <td className="sticky-name">
                     {row.student.displayName}
-                    {(row.grade.pending > 0 || row.grade.missing > 0) && (
+                    {(row.grade.pending > 0 || row.grade.missing > 0 || waitingByStudent.has(row.student.id)) && (
                       <div className="small" style={{ marginTop: 2 }}>
+                        {waitingByStudent.has(row.student.id) && (
+                          <span className="chip handed-in">
+                            {waitingByStudent.get(row.student.id)} handed in
+                          </span>
+                        )}{" "}
                         {row.grade.pending > 0 && (
                           <span className="chip pending">{row.grade.pending} pending</span>
                         )}{" "}
@@ -496,11 +585,12 @@ export function GradebookGrid() {
                     const score = scoreMap.get(cellKey);
                     const state = saving[cellKey];
                     const requested = excuseByCell.get(cellKey);
+                    const waiting = waitingByCell.get(cellKey);
                     return (
-                      <td key={assignment.id}>
+                      <td key={assignment.id} className={waiting ? "handed-in" : undefined}>
                         <input
-                          className={`cell ${cellClass(score, codes)} ${state ?? ""} ${requested ? "excuse-requested" : ""}`}
-                          placeholder={requested ? `${requested.code}?` : undefined}
+                          className={`cell ${cellClass(score, codes)} ${state ?? ""} ${requested ? "excuse-requested" : ""} ${waiting && !waiting.marked ? "handed-in" : ""}`}
+                          placeholder={requested ? `${requested.code}?` : waiting ? "in" : undefined}
                           data-cell={`${rowIndex}-${columnIndex}`}
                           value={drafts[cellKey] ?? displayValue(score)}
                           onChange={(e) =>
@@ -518,7 +608,14 @@ export function GradebookGrid() {
                           title={
                             requested
                               ? `${requested.code} requested, waiting for an administrator${requested.reason ? `: ${requested.reason}` : ""}`
-                              : (score?.comment ?? undefined)
+                              : waiting
+                                ? `${waiting.marked ? "Handed in again" : "Handed in"} ${handedInWhen(waiting.lastHandedInAt)}${waiting.count > 1 ? ` (${waiting.count} hand-ins)` : ""}, ${waiting.marked ? "after this mark was given. Change the mark, or tick the hand-in Completed on the Homework screen if it stands" : "not marked yet"}${score?.comment ? `\n${score.comment}` : ""}`
+                                : [
+                                    score?.isLate && score.points !== null ? lateNote(score.points, latePenaltyPercent) : null,
+                                    score?.comment ?? null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ") || undefined
                           }
                           aria-label={`${row.student.displayName} — ${assignment.name}`}
                         />

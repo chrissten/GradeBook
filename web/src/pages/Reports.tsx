@@ -341,6 +341,7 @@ function ClassGradebook({ classes }: { classes: SchoolClass[] }) {
                     return (
                       <td key={a.id} title={m.comment ?? m.codeLabel ?? undefined}>
                         {m.points ?? ""}
+                        {m.isLate && <span className="muted"> late</span>}
                         {m.code && <b> {m.code}</b>}
                         {!m.code && m.state === "handed-in" && <span className="muted">in</span>}
                         {m.comment && <span className="muted"> ✎</span>}

@@ -70,6 +70,8 @@ const specialRowSchema = z.object({
 
 const markSchema = z.object({
   points: z.number().nullable(),
+  /// Handed in late: `points` is before the school's late penalty.
+  isLate: z.boolean(),
   percent: z.number().nullable(),
   code: z.string().nullable(),
   codeLabel: z.string().nullable(),
@@ -352,7 +354,10 @@ export const reportViewRoutes: FastifyPluginAsyncZod = async (app) => {
         ...report.assignments.map((a) => {
           const m = row.marks[a.id];
           // Points and code can both be present (8/10 and MWP); show both.
-          if (m.points !== null) return m.code ? `${m.points} ${m.code}` : m.points;
+          if (m.points !== null) {
+            const late = m.isLate ? " late" : "";
+            return m.code || late ? `${m.points}${late}${m.code ? ` ${m.code}` : ""}` : m.points;
+          }
           return m.code ?? (m.state === "handed-in" ? "handed in" : "");
         }),
         percentCell(row.percent),
@@ -385,7 +390,7 @@ export const reportViewRoutes: FastifyPluginAsyncZod = async (app) => {
           m.points ?? "",
           a.isExtraCredit ? "extra" : a.pointsPossible,
           percentCell(m.percent),
-          m.code ?? (m.state === "handed-in" ? "handed in" : ""),
+          m.code ?? (m.state === "handed-in" ? "handed in" : m.isLate ? "late" : ""),
           m.comment ?? "",
         ]);
       }
@@ -596,7 +601,14 @@ export const reportViewRoutes: FastifyPluginAsyncZod = async (app) => {
             m.points ?? "",
             a.isExtraCredit ? "extra" : a.pointsPossible,
             percentCell(m.percent),
-            m.code ?? (m.state === "handed-in" ? "handed in" : m.state === "not-graded" ? "not graded yet" : ""),
+            m.code ??
+              (m.state === "handed-in"
+                ? "handed in"
+                : m.state === "not-graded"
+                  ? "not graded yet"
+                  : m.isLate
+                    ? "late"
+                    : ""),
             m.comment ?? "",
           ]);
         }

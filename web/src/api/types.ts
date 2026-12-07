@@ -153,6 +153,8 @@ export interface Score {
   codeId: string | null;
   code: string | null;
   comment: string | null;
+  /// Handed in late: `points` is what the work earned, before the school's late penalty.
+  isLate: boolean;
   isPending: boolean;
   pendingSince: string | null;
   updatedAt: string;
@@ -213,10 +215,22 @@ export interface ExcuseRequest {
   decisionNote: string | null;
 }
 
+/// What one student has handed in for one assignment, through the dropbox or filed by a teacher.
+export interface HandIn {
+  assignmentId: string;
+  studentId: string;
+  count: number;
+  lastHandedInAt: string;
+  /// The latest hand-in not ticked Completed on the Homework screen.
+  lastOpenHandedInAt: string | null;
+}
+
 export interface Grid {
   categories: Category[];
   assignments: Assignment[];
   excuseRequests: PendingExcuse[];
+  /// Empty for a family.
+  handIns: HandIn[];
   rows: GridRow[];
 }
 
@@ -416,6 +430,8 @@ export interface UngradedAssignment {
 
 export interface ReportMark {
   points: number | null;
+  /// Handed in late: `points` is before the school's late penalty.
+  isLate: boolean;
   percent: number | null;
   code: string | null;
   codeLabel: string | null;

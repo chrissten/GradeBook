@@ -11,6 +11,7 @@ import {
   matchStudent,
   parseSpreadsheet,
   readCell,
+  markText,
 } from "../lib/spreadsheet.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 
@@ -57,7 +58,7 @@ export const importRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["imports"],
         summary: "Upload a spreadsheet and get back a row-by-row preview",
         description:
-          "Multipart upload of a .xlsx or .csv. The first column identifies the student (student number, \"Last, First\", or \"First Last\"); every other column header is matched to an assignment by name. Cells hold points or a grade code; a blank cell is left alone, a dash clears the mark.",
+          "Multipart upload of a .xlsx or .csv. The first column identifies the student (student number, \"Last, First\", or \"First Last\"); every other column header is matched to an assignment by name. Cells hold points or a grade code; points followed by L (\"9L\") are late, and lose the school's late penalty. A blank cell is left alone, a dash clears the mark.",
         security: [{ bearerAuth: [] }],
         consumes: ["multipart/form-data"],
         params: idParam,
@@ -167,9 +168,13 @@ export const importRoutes: FastifyPluginAsyncZod = async (app) => {
             ? existingByKey.get(existingKey(column.assignment.id, student.id))
             : undefined;
           const previousLabel = previous
-            ? previous.points !== null
-              ? String(Number(previous.points))
-              : (previous.code?.code ?? null)
+            ? String(
+                markText({
+                  points: previous.points === null ? null : Number(previous.points),
+                  isLate: previous.isLate,
+                  code: previous.code?.code ?? null,
+                }),
+              ) || null
             : null;
 
           if (reading.error) {
@@ -258,6 +263,8 @@ export const importRoutes: FastifyPluginAsyncZod = async (app) => {
                   mark.status === "ERROR" || row.studentId === null
                     ? null
                     : readCell(mark.value, codes).codeId,
+                isLate:
+                  mark.status !== "ERROR" && row.studentId !== null && readCell(mark.value, codes).isLate,
                 status: row.studentId === null ? "ERROR" : mark.status,
                 message: mark.message,
               },
@@ -332,6 +339,7 @@ export const importRoutes: FastifyPluginAsyncZod = async (app) => {
           studentId: r.studentId as string,
           points: r.points === null ? null : Number(r.points),
           codeId: r.codeId,
+          isLate: r.isLate,
         })),
         {
           actorId: request.caller.id,
@@ -465,8 +473,11 @@ export const importRoutes: FastifyPluginAsyncZod = async (app) => {
           ...assignments.map((a) => {
             const score = byKey.get(`${a.id}:${student.id}`);
             if (!score) return "";
-            if (score.points !== null) return Number(score.points);
-            return score.code?.code ?? "";
+            return markText({
+              points: score.points === null ? null : Number(score.points),
+              isLate: score.isLate,
+              code: score.code?.code ?? null,
+            });
           }),
         ]);
       }

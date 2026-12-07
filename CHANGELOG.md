@@ -78,6 +78,9 @@ this file follow `docs/TODO.md`; the commit dates in git run a day earlier for s
   attendance? (questions in `docs/TODO.md`.)
 - **Not built:** a teacher cannot waive MWP's penalty on one mark; no email to administrators
   when an EX is requested.
+- **Changed 2026-12-07:** the grid could not keep a code alongside points, so MWP's late penalty
+  never applied. Late work is now typed as `9L` and loses the school's late penalty (see "Built
+  without a request").
 - Commit `0b6f1a1`. Docs: README "Codes" and "Excused work needs an administrator".
 
 #### REQ-002: Attendance codes
@@ -257,6 +260,8 @@ or removed.
 | Teacher hand-in on the Homework screen: pick class, assignment and student from the class list and file scans on the student's behalf | Asked for by Chris Stehno in conversation: to upload hand-scanned work and work for students with no email, so it can be graded | 2026-12-01 | No |
 | One gradebook per class for the whole year, with a Week / Quarter / Semester / Whole year filter on the gradebook and the lesson plan; `npm run gradebooks:merge` folds the Fall and Spring gradebooks into it | Asked for by Chris Stehno in conversation: a class is for the whole year, so terms should not appear as separate gradebooks or tiles | 2026-12-01 | No |
 | The dropbox offers a class's work to pick from as soon as its assigned day has come, even while the lesson-plan week is still a draft (it offered nothing, so students typed free text that could not be matched); a **Title** on a teacher's account ("Mr") names them "Mr Stehno" on classes | Asked for by Chris Stehno in conversation | 2026-12-02 | No |
+| The grid shows which students have handed work in that is not marked yet: "in" and a corner flag on the cell, a count on the column (with the names) and under each student; work handed in after a mark flags that cell too | Asked for by Chris Stehno in conversation: the column said "handed in, not marked" without saying who | 2026-12-07 | No |
+| Late marks: type `9L` in the grid or a spreadsheet and the school's late penalty (School Setup, starts at MWP's 10%) comes off automatically; families and reports see "late" | Asked for by Chris Stehno in conversation: a late flag so a teacher enters the base grade and the penalty applies itself. Also closes REQ-001's "MWP's penalty could not be applied from the grid" | 2026-12-07 | No |
 
 ## Open questions for stakeholders
 

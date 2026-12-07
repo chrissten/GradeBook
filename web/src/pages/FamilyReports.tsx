@@ -147,7 +147,7 @@ export function FamilyReports() {
                             {a.category && <div className="small muted">{a.category}</div>}
                           </td>
                           <td className="num">
-                            {m.points === null ? "" : `${m.points}/${a.isExtraCredit ? "extra" : a.pointsPossible}`}
+                            {m.points === null ? "" : `${m.points}/${a.isExtraCredit ? "extra" : a.pointsPossible}${m.isLate ? " late" : ""}`}
                           </td>
                           <td>
                             {m.code ? (

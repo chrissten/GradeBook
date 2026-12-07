@@ -178,6 +178,7 @@ export function serializeScore(score: Score & { code?: GradeCode | null }) {
     codeId: score.codeId,
     code: score.code?.code ?? null,
     comment: score.comment,
+    isLate: score.isLate,
     isPending: score.isPending,
     pendingSince: iso(score.pendingSince),
     updatedAt: score.updatedAt.toISOString(),

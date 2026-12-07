@@ -61,6 +61,7 @@ export const scoreSchema = z.object({
   codeId: z.string().nullable(),
   code: z.string().nullable(),
   comment: z.string().nullable(),
+  isLate: z.boolean(),
   isPending: z.boolean(),
   pendingSince: z.string().nullable(),
   updatedAt: z.string(),
@@ -113,6 +114,19 @@ export const gridSchema = z.object({
       studentId: z.string(),
       code: z.string(),
       reason: z.string().nullable(),
+    }),
+  ),
+  /// What each student has handed in for each assignment (dropbox, or filed by a teacher), so a
+  /// cell can show work that is in but not marked: a cell with no mark, or one whose mark is older
+  /// than the latest hand-in. Empty for a family.
+  handIns: z.array(
+    z.object({
+      assignmentId: z.string(),
+      studentId: z.string(),
+      count: z.number(),
+      lastHandedInAt: z.string(),
+      /// The latest one not ticked Completed on the Homework screen, if any.
+      lastOpenHandedInAt: z.string().nullable(),
     }),
   ),
   rows: z.array(

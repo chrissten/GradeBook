@@ -288,6 +288,8 @@ export async function findUngraded(
 
 export interface ReportMark {
   points: number | null;
+  /// Handed in late: `points` is before the school's late penalty.
+  isLate: boolean;
   /// Percent of the points possible, when there are points.
   percent: number | null;
   code: string | null;
@@ -383,6 +385,7 @@ export async function buildGradebookReport(
 
       marks[assignment.id] = {
         points,
+        isLate: score?.isLate ?? false,
         percent,
         code: code?.code ?? null,
         codeLabel: code?.label ?? null,

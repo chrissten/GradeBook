@@ -42,6 +42,10 @@ model School {
   teachersSeeTeacherNotes Boolean @default(false)
   teachersSeeAdminNotes   Boolean @default(false)
 
+  /// What a mark flagged late loses: the teacher types the points the work earned, and this
+  /// percentage of them comes off in the average.
+  latePenaltyPercent Decimal @default(10) @db.Decimal(5, 2)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -841,6 +845,9 @@ model Score {
   codeId  String?
   code    GradeCode? @relation(fields: [codeId], references: [id])
   comment String?
+  /// Handed in late: `points` is what the work earned, and the school's late penalty comes off
+  /// it in the average. Only meaningful with points.
+  isLate  Boolean    @default(false)
 
   /// Denormalised from the code so the pending queue is one indexed read rather
   /// than a join across every score in the school.
@@ -918,6 +925,8 @@ model ScoreEvent {
   toPoints   Decimal? @db.Decimal(8, 2)
   fromCode   String?
   toCode     String?
+  fromLate   Boolean  @default(false)
+  toLate     Boolean  @default(false)
   comment    String?
 
   createdAt DateTime @default(now())
@@ -1066,6 +1075,8 @@ model ImportRow {
   assignmentId String?
   points       Decimal?        @db.Decimal(8, 2)
   codeId       String?
+  /// The cell said late ("9L"): the points are what the work earned, before the late penalty.
+  isLate       Boolean  @default(false)
   status       ImportRowStatus @default(OK)
   message      String?
 

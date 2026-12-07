@@ -63,6 +63,17 @@ export interface Band {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/// The percentage a mark loses. A mark flagged late loses the school's late penalty; otherwise a
+/// code with a penalty of its own (points typed with MWP, from before the late flag) loses that.
+/// The two never stack.
+export function markPenalty(
+  mark: { isLate: boolean; codePenaltyPercent: number | null },
+  latePenaltyPercent: number,
+): number | null {
+  if (mark.isLate) return latePenaltyPercent;
+  return mark.codePenaltyPercent;
+}
+
 /// What one mark contributes. `null` means the mark sits outside the average
 /// entirely — excused, absent, pending, or simply not graded yet.
 function contribution(

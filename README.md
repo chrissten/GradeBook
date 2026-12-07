@@ -169,12 +169,22 @@ eight the school asked for; all are built in.
 | `PENDING`  | Left out *and* tracked as unfinished business (the queue and digests) |
 
 The distinction that matters: **absent** work (ABS, EX) leaves the average alone, while
-**missing** work (MWP, MWA, MUR, INC, REDO) counts as a zero. Hand the work in later and
-the teacher types the points on top of the code: the mark then counts for what it
-earned, less the code's penalty. MWP's penalty is why a late 9/10 scores 8.1 — and why
-MWA, where the student was not on campus, has none. A school can change either
-percentage in settings, or set ABS to `PENDING` so every absence appears in the digests;
-the marks already recorded catch up with the change.
+**missing** work (MWP, MWA, MUR, INC, REDO) counts as a zero. A school can set ABS to
+`PENDING` so every absence appears in the digests; the marks already recorded catch up
+with the change.
+
+**Late work.** When missing work comes in late, the teacher types the points it earned
+with an **L** after them: `9L` (also `9 l`, `9 late`), in the grid or in a spreadsheet
+upload. The mark is stored as 9 points flagged late (`Score.isLate`), shown as `9L` in
+amber, and the school's **late penalty** comes off in the average: at 10%, 9L on a
+10-point assignment counts as 8.1, which the cell's tooltip spells out. Typing a plain `9`
+takes the flag off. The penalty is one school-wide percentage (`School.latePenaltyPercent`,
+School Setup → Grade codes → Late work, `PUT /codes/late-penalty`), started from MWP's
+penalty; changing it changes every late mark already given, because averages are worked
+out afresh. A late flag and a code's own penalty never stack (`markPenalty` in
+`grades.ts`). Families see "late" beside the points, reports and exports write `9 late`,
+and the prefilled spreadsheet writes `9L` so it reads back in unchanged. Whether MWP or
+MWA was on the cell before does not matter: the late mark replaces it.
 
 **Upgrading an existing school.** Migration `20261107140000_revised_grade_codes` renames
 the old built-ins in place, so no recorded mark moves: M to MWP, A to ABS, Ex to EX,
@@ -188,8 +198,8 @@ never deleted: every mark ever recorded refers to it. A code that has never been
 used is deleted outright; one that marks exist against is deactivated instead, so
 it leaves the picker while the marks it explains stay readable.
 
-`penaltyPercent` applies when a mark carries points *and* the code — Late at 10%
-turns 9/10 into 8.1.
+A code's own `penaltyPercent` still applies when a mark carries points *and* that code
+(marks from before the late flag); new late work uses the late flag instead.
 
 ## Excused work needs an administrator
 
@@ -818,6 +828,14 @@ name (`api/src/lib/teacherName.ts`).
   work arrived — set even if it was already marked, since a late hand-in needs a second
   look); the gradebook column shows "N in the dropbox", linking to the Homework screen
   filtered to that assignment.
+- **Which students, in the grid.** A hand-in matched to a child on the class list (the
+  dropbox's exact-name match, or a teacher's hand-in for a student) marks that child's cell:
+  an empty cell reads **in** with a teal corner flag, the column says "N handed in · not
+  marked" (hover for the names), and a chip under the student's name counts their waiting
+  work. Hover a cell for when it came in. A cell that already has a mark gets the flag when
+  work arrives **after** the mark was last changed (late work over MWP). Typing a mark clears
+  the flag; for a mark that stands, ticking the hand-in **Completed** on the Homework screen
+  clears it too. `GET /gradebooks/:id/grid` returns `handIns` (staff only; empty for a family).
 - **Who is told, and who can see it.** Every active teacher on the class
   (Classes → the class → Teachers) is emailed and sees it on the Homework screen;
   administrators see everything. Changing someone's email changes where their mail

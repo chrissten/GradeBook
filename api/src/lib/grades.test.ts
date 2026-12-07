@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateStudentGrade, letterFor, weightWarning } from "./grades.js";
+import { calculateStudentGrade, letterFor, markPenalty, weightWarning } from "./grades.js";
 import type { AssignmentInput, CategoryInput, ScoreInput } from "./grades.js";
 
 /* The grade engine is the one piece of this system nobody can eyeball for
@@ -182,4 +182,21 @@ test("weights that do not add to 100 are reported, not refused", () => {
     weightWarning([{ id: "hw", name: "Homework", weight: 30, dropLowest: 0 }]) ?? "",
     /30%/,
   );
+});
+
+test("a mark flagged late loses the school's late penalty, from the points as typed", () => {
+  const penalty = markPenalty({ isLate: true, codePenaltyPercent: null }, 10);
+  assert.equal(penalty, 10);
+  const result = grade(
+    [assignment("hw1", "hw", 10)],
+    [{ assignmentId: "hw1", points: 9, treatment: null, penaltyPercent: penalty }],
+    [{ id: "hw", name: "Homework", weight: 100, dropLowest: 0 }],
+  );
+  assert.equal(result.percent, 81);
+});
+
+test("a mark not flagged late keeps its own code's penalty, and the two never stack", () => {
+  assert.equal(markPenalty({ isLate: false, codePenaltyPercent: null }, 10), null);
+  assert.equal(markPenalty({ isLate: false, codePenaltyPercent: 10 }, 25), 10);
+  assert.equal(markPenalty({ isLate: true, codePenaltyPercent: 10 }, 25), 25);
 });

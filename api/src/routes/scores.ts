@@ -25,6 +25,8 @@ const scoreWriteSchema = z.object({
   points: z.number().min(0).max(100_000).nullable().optional(),
   codeId: z.string().uuid().nullable().optional(),
   comment: z.string().max(2000).nullable().optional(),
+  /// Handed in late: the school's late penalty comes off the points. Ignored without points.
+  isLate: z.boolean().optional(),
   /// Why, when the code needs an administrator's approval (EX).
   reason: z.string().max(2000).nullable().optional(),
 });
@@ -100,7 +102,7 @@ export const scoreRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["scores"],
         summary: "Record one mark",
         description:
-          "Points, a code, or both. Points above the assignment total are accepted — that is how extra credit is given.",
+          "Points, a code, or both. Points above the assignment total are accepted — that is how extra credit is given. `isLate` flags points as handed in late, so the school's late penalty comes off them.",
         security: [{ bearerAuth: [] }],
         body: scoreWriteSchema,
         response: {

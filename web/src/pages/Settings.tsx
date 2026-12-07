@@ -30,11 +30,17 @@ export function Settings() {
   const { data, loading, error, reload, refresh } = useAsync(async () => {
     const [prefs, codes, notifications, terms] = await Promise.all([
       api<NotificationPreferences>("/notification-preferences"),
-      api<{ codes: GradeCode[] }>("/codes?includeInactive=true"),
+      api<{ codes: GradeCode[]; latePenaltyPercent: number }>("/codes?includeInactive=true"),
       api<{ notifications: Notification[]; unread: number }>("/notifications"),
       api<{ terms: Term[] }>("/terms"),
     ]);
-    return { prefs, codes: codes.codes, notifications, terms: terms.terms };
+    return {
+      prefs,
+      codes: codes.codes,
+      latePenaltyPercent: codes.latePenaltyPercent,
+      notifications,
+      terms: terms.terms,
+    };
   }, []);
 
   if (loading) return <Spinner />;
@@ -54,6 +60,16 @@ export function Settings() {
   async function updateTerm(id: string, patch: Record<string, unknown>) {
     try {
       await api(`/terms/${id}`, { method: "PATCH", body: patch });
+      reload();
+    } catch (caught) {
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  async function updateLatePenalty(latePenaltyPercent: number) {
+    try {
+      await api("/codes/late-penalty", { method: "PUT", body: { latePenaltyPercent } });
+      toast.show("Saved. Every late mark now loses this much.");
       reload();
     } catch (caught) {
       toast.show(errorMessage(caught), "bad");
@@ -454,6 +470,39 @@ export function Settings() {
             ))}
           </tbody>
         </table>
+
+        <h3 style={{ marginTop: 20 }}>Late work</h3>
+        <p className="small muted">
+          A teacher types the points late work earned with an L after them (<b>9L</b>), and this much comes off in the
+          grade: 9L on a 10-point assignment counts as{" "}
+          {Math.round(9 * (1 - data.latePenaltyPercent / 100) * 100) / 100}. Changing it changes every late mark already
+          given.
+        </p>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="small">Late penalty</span>
+          {isAdmin ? (
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="any"
+              style={{ width: 90 }}
+              defaultValue={data.latePenaltyPercent}
+              aria-label="Late penalty percent"
+              onBlur={(e) => {
+                const value = Number(e.target.value);
+                if (e.target.value === "" || Number.isNaN(value) || value < 0 || value > 100) {
+                  toast.show("The late penalty is a percentage from 0 to 100.", "bad");
+                  return;
+                }
+                if (value !== data.latePenaltyPercent) void updateLatePenalty(value);
+              }}
+            />
+          ) : (
+            <b>{data.latePenaltyPercent}</b>
+          )}
+          <span className="small">%</span>
+        </div>
       </div>
 
       <div className="card">

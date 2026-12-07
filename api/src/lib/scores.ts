@@ -15,6 +15,9 @@ export interface ScoreWrite {
   /// A grade code id, or null to clear the code.
   codeId?: string | null;
   comment?: string | null;
+  /// Handed in late: the school's late penalty comes off the points. Dropped when there are no
+  /// points, since there is nothing to take it off.
+  isLate?: boolean;
   /// Why, when the code asked for needs an administrator's approval (EX): it
   /// travels with the request so the administrator can see the circumstances.
   reason?: string | null;
@@ -97,6 +100,7 @@ export async function writeScore(
       ? (existing?.codeId ?? null)
       : write.codeId;
   const comment = write.comment === undefined ? (existing?.comment ?? null) : write.comment;
+  const isLate = points === null ? false : write.isLate === undefined ? (existing?.isLate ?? false) : write.isLate;
 
   const resolvedCode =
     codeId === null
@@ -114,6 +118,7 @@ export async function writeScore(
     points: points === null ? null : new Prisma.Decimal(points),
     codeId,
     comment,
+    isLate,
     isPending,
     // Keep the original timestamp while it stays pending, so "pending for 11 days"
     // survives an edit to the comment.
@@ -128,7 +133,9 @@ export async function writeScore(
       });
 
   const changed =
-    toNumber(existing?.points ?? null) !== points || (existing?.codeId ?? null) !== codeId;
+    toNumber(existing?.points ?? null) !== points ||
+    (existing?.codeId ?? null) !== codeId ||
+    (existing?.isLate ?? false) !== isLate;
 
   if (changed) {
     await tx.scoreEvent.create({
@@ -140,6 +147,8 @@ export async function writeScore(
         toPoints: score.points,
         fromCode: existing?.code?.code ?? null,
         toCode: resolvedCode?.code ?? null,
+        fromLate: existing?.isLate ?? false,
+        toLate: isLate,
       },
     });
   }
