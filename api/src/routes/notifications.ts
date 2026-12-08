@@ -22,6 +22,7 @@ const notificationSchema = z.object({
     "SPECIAL_MARKS_DIGEST",
     "WEEKLY_PROGRESS",
     "PLAN_CHANGED",
+    "ADMISSION_SUBMITTED",
   ]),
   title: z.string(),
   body: z.string(),

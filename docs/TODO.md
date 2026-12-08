@@ -7,6 +7,35 @@ Who asked for each feature, and whether they have signed it off, is recorded in
 [`CHANGELOG.md`](../CHANGELOG.md). When a wishlist item below changes status, update
 that file too.
 
+## Admissions *(raised 2026-12-07 by Chris Stehno; BUILT 2026-12-07)*
+
+"Create an admissions form process. New students enter their demographics, parent(s) information
+(there can be multiple parents per student). They can upload supporting documents like learning
+plans, prior report cards, psych evals, etc." How it works is in the README ("Admissions").
+
+**Changes:** migration `20261207120000_admissions` (`AdmissionApplication`, `AdmissionParent`,
+`AdmissionDocument`, `ADMISSION_SUBMITTED` notifications), `api/src/routes/admissions.ts`,
+`api/src/lib/admissions.ts` (+ test), `api/src/lib/fileStore.ts`, `ADMISSIONS_BUCKET` in
+`env.ts`. Web: `/apply`, `/admissions`, `/admissions/:id`, the Admissions tab and home tile, a link
+from the student profile.
+
+**Before families use it in production:**
+- Decide where the documents live: a bucket of their own (`ADMISSIONS_BUCKET`, recommended for
+  psychological evaluations) or `admissions/` in the dropbox bucket. Give the IAM user
+  `s3:DeleteObject` on it.
+- Check the form's questions with the head of school: which are required, whether ethnicity is
+  wanted, and anything missing (siblings at the school, parish, how they heard of us, a
+  photo/media release, an application fee).
+
+**Still open:**
+- How long documents are kept after a decision (a declined family's evaluation should not sit in
+  the bucket forever). Nothing deletes them yet except deleting the application.
+- The office cannot upload a document on a family's behalf (a paper report card), or edit what the
+  family typed; it sends the application back instead.
+- A sibling's application starts empty: no "copy the parents from my other application".
+- Decision letters are not sent from the app; the office tells the family itself.
+- Enrolling does not put the child in classes; that is still done from each class's roster.
+
 ## One gradebook per class, for the year *(raised 2026-12-01 by Chris Stehno; BUILT 2026-12-01)*
 
 "A class is for the whole year; terms should not show as separate tiles. Inside the class, filter the

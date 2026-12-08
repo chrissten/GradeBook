@@ -22,12 +22,13 @@ export default defineConfig({
     __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
   },
   server: {
-    port: 5173,
+    // WEB_PORT and API_PORT let a second copy run beside the usual one.
+    port: Number(process.env.WEB_PORT ?? 5173),
     // In development the app talks to the API next door; in production the API
     // serves this build itself, so the same relative paths work either way.
     proxy: {
-      "/api": { target: "http://localhost:3000", changeOrigin: true },
-      "/docs": { target: "http://localhost:3000", changeOrigin: true },
+      "/api": { target: `http://localhost:${process.env.API_PORT ?? 3000}`, changeOrigin: true },
+      "/docs": { target: `http://localhost:${process.env.API_PORT ?? 3000}`, changeOrigin: true },
     },
   },
 });

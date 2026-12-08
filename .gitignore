@@ -11,6 +11,7 @@ reference/
 
 # Local demo database (embedded Postgres) — never committed.
 api/.devdb/
+api/.devdb-*/
 
 # Working passwords for the live accounts: local only, never committed.
 docs/LOGINS.md

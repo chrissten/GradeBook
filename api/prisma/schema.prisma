@@ -35,6 +35,7 @@ model School {
   gradingScales GradingScale[]
   oauthClients  OAuthClient[]
   attendance    AttendanceRecord[]
+  applications  AdmissionApplication[]
 
   /// Who may read a teacher's or an administrator's notes about a student besides
   /// their author. Off by default: a note is private to whoever wrote it, and an
@@ -94,6 +95,7 @@ model User {
   planSnippets          PlanSnippet[]
   planWeeksPublished    PlanWeek[]              @relation("PlanWeekPublisher")
   notesWritten          StudentNote[]           @relation("NoteAuthor")
+  applicationsDecided   AdmissionApplication[]  @relation("ApplicationDecider")
   noteEvents            StudentNoteEvent[]
   refreshTokens         RefreshToken[]
   oauthCodes            OAuthCode[]
@@ -213,7 +215,7 @@ model Student {
   birthDate     DateTime?
   isActive      Boolean   @default(true)
 
-  login          User?               @relation("StudentLogin")
+  login          User?                 @relation("StudentLogin")
   guardians      Guardianship[]
   notes          StudentNote[]
   enrollments    Enrollment[]
@@ -221,6 +223,8 @@ model Student {
   excuseRequests ExcuseRequest[]
   finalGrades    FinalGrade[]
   homework       DropboxSubmission[]
+  /// The admissions application this child came in through, when they did.
+  application    AdmissionApplication?
 
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
@@ -1076,7 +1080,7 @@ model ImportRow {
   points       Decimal?        @db.Decimal(8, 2)
   codeId       String?
   /// The cell said late ("9L"): the points are what the work earned, before the late penalty.
-  isLate       Boolean  @default(false)
+  isLate       Boolean         @default(false)
   status       ImportRowStatus @default(OK)
   message      String?
 
@@ -1102,6 +1106,8 @@ enum NotificationType {
   WEEKLY_PROGRESS
   /// A family told that a class's lesson plan was published or changed.
   PLAN_CHANGED
+  /// An administrator told that a family submitted an admissions application.
+  ADMISSION_SUBMITTED
 }
 
 enum DigestFrequency {
@@ -1362,4 +1368,175 @@ model StudentNoteEvent {
   at      DateTime    @default(now())
 
   @@index([noteId, at])
+}
+
+// ---------------------------------------------------------------------------
+// Admissions: a family applies from a public page, with no account
+// ---------------------------------------------------------------------------
+
+/// Where an application is. A family edits it only while it is a DRAFT; submitting hands it to
+/// the office, and an administrator moves it on from there (or sends it back as a DRAFT, with a
+/// note to say what to change).
+enum ApplicationStatus {
+  /// Being filled in by the family. Also where an application sent back for changes sits.
+  DRAFT
+  /// Handed in; nobody in the office has picked it up yet.
+  SUBMITTED
+  /// The office is looking at it.
+  REVIEWING
+  ACCEPTED
+  WAITLISTED
+  DECLINED
+  /// The family pulled out.
+  WITHDRAWN
+  /// Accepted, and the child is now a student record (see `studentId`).
+  ENROLLED
+}
+
+/// One child's application. The family reaches it with a secret link (no account), so it holds
+/// only what the family typed and uploaded; the office's own notes on it are `reviewNotes`, which
+/// the family never sees. A sibling is a second application.
+model AdmissionApplication {
+  id       String @id @default(uuid())
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  /// SHA-256 of the secret in the family's link. The secret itself is never stored, so a copy of
+  /// the database cannot open anyone's application.
+  tokenHash String @unique
+
+  status ApplicationStatus @default(DRAFT)
+
+  /// Where the link to come back to the application is sent. The address the family started with.
+  contactEmail String
+
+  // The child.
+  firstName       String    @default("")
+  middleName      String?
+  lastName        String    @default("")
+  preferredName   String?
+  birthDate       DateTime? @db.Date
+  gender          String?
+  /// The grade they would join in: "K", "1" ... "12".
+  gradeApplying   String?
+  /// The school year they would start: "2027-2028".
+  schoolYear      String?
+  currentSchool   String?
+  currentGrade    String?
+  primaryLanguage String?
+  otherLanguages  String?
+  /// Optional, for the school's own reporting.
+  ethnicity       String?
+
+  // Where the child lives.
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+
+  /// Allergies, medication, conditions the school should know about.
+  medicalNotes    String?
+  /// An IEP, a 504 plan, tutoring, therapies: in the family's words. The plans themselves are
+  /// uploaded as documents.
+  learningSupport String?
+  /// "Anything else you would like us to know?"
+  familyNotes     String?
+
+  /// What the office said when it sent the application back for changes. Shown to the family.
+  familyMessage String?
+  /// The office's own notes. Never shown to the family.
+  reviewNotes   String?
+
+  submittedAt DateTime?
+  decidedAt   DateTime?
+  decidedById String?
+  decidedBy   User?     @relation("ApplicationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  /// The student record made when the child was enrolled.
+  studentId String?  @unique
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+
+  parents   AdmissionParent[]
+  documents AdmissionDocument[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, status, submittedAt])
+  @@index([contactEmail])
+}
+
+/// A parent or guardian on an application. Any number of them: two parents, a step-parent, a
+/// grandparent who does the school run.
+model AdmissionParent {
+  id            String               @id @default(uuid())
+  applicationId String
+  application   AdmissionApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  position      Int                  @default(0)
+
+  firstName    String
+  lastName     String
+  /// "Mother", "Father", "Guardian", "Grandparent"...
+  relationship String?
+  email        String?
+  phone        String?
+  employer     String?
+  occupation   String?
+
+  /// Lives at the child's address. When false, the address below is theirs.
+  sameAddress  Boolean @default(true)
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+
+  livesWithStudent Boolean @default(true)
+  /// Has legal custody, or is the child's legal guardian.
+  hasCustody       Boolean @default(true)
+  /// Receives the school's letters and calls.
+  isPrimaryContact Boolean @default(false)
+
+  @@index([applicationId, position])
+}
+
+/// What a supporting document is, so the office can find the psychological evaluation without
+/// opening every file.
+enum AdmissionDocumentKind {
+  /// An IEP, a 504 plan or another learning plan.
+  LEARNING_PLAN
+  REPORT_CARD
+  /// A psychological or psycho-educational evaluation.
+  PSYCH_EVAL
+  /// Standardised test results.
+  TEST_SCORES
+  /// A letter from a teacher, a pastor, a coach.
+  RECOMMENDATION
+  /// Immunisation records, a doctor's letter.
+  MEDICAL
+  /// A birth or baptismal certificate.
+  CERTIFICATE
+  OTHER
+}
+
+/// A file a family uploaded with their application. Kept in the private bucket under
+/// admissions/, and only ever handed out to a signed-in administrator, through the API.
+model AdmissionDocument {
+  id            String               @id @default(uuid())
+  applicationId String
+  application   AdmissionApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  kind        AdmissionDocumentKind
+  /// What the family said it is: "Grade 4 report card, spring 2026".
+  description String?
+
+  fileKey     String
+  fileName    String
+  contentType String
+  sizeBytes   Int
+
+  createdAt DateTime @default(now())
+
+  @@index([applicationId, createdAt])
 }

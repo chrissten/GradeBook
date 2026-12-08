@@ -34,6 +34,11 @@ const envSchema = z.object({
   /// Must be an address on a domain verified in SES.
   DROPBOX_MAIL_FROM: z.string().default("DIA Homework Dropbox <no-reply@ducinaltum.academy>"),
 
+  /// Admissions documents (learning plans, report cards, evaluations). A private bucket of their
+  /// own is better, since these are the most sensitive files the school keeps; left unset, they go
+  /// to DROPBOX_BUCKET under admissions/. With neither, development keeps them under api/.devdb.
+  ADMISSIONS_BUCKET: z.string().optional(),
+
   /// Single sign-on for the school's other apps. An RSA private key (PEM, or the
   /// PEM base64-encoded to keep it on one line) that signs the ID tokens other apps
   /// verify. Without it, production refuses to sign anyone in to another app; in

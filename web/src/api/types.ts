@@ -276,7 +276,8 @@ export interface Notification {
     | "MARK_ALERT"
     | "SPECIAL_MARKS_DIGEST"
     | "WEEKLY_PROGRESS"
-    | "PLAN_CHANGED";
+    | "PLAN_CHANGED"
+    | "ADMISSION_SUBMITTED";
   title: string;
   body: string;
   link: string | null;

@@ -31,10 +31,16 @@ import { FamilyHome } from "./pages/FamilyHome";
 import { FamilyPlan } from "./pages/FamilyPlan";
 import { FamilyTodo } from "./pages/FamilyTodo";
 import { FamilyClassDetail } from "./pages/FamilyClassDetail";
+import { Apply } from "./pages/Apply";
+import { AdmissionDetail, Admissions } from "./pages/Admissions";
 
 export function App() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
+
+  // The admissions page is public and stands alone: a family applying has no account, and a
+  // signed-in administrator opening it sees exactly what a family sees.
+  if (pathname === "/apply") return <Apply />;
 
   if (loading) return <Spinner />;
   if (!user) {
@@ -88,6 +94,8 @@ export function App() {
         {isStaff && <Route path="/homework" element={<Homework />} />}
         {isAdmin && <Route path="/people" element={<People />} />}
         {isAdmin && <Route path="/apps" element={<ConnectedApps />} />}
+        {isAdmin && <Route path="/admissions" element={<Admissions />} />}
+        {isAdmin && <Route path="/admissions/:applicationId" element={<AdmissionDetail />} />}
         {/* A teacher with children of their own at the school gets the family
             view too, on its own path so their staff home stays where it was. */}
         {isStaff && hasChildren && <Route path="/children" element={<FamilyHome />} />}

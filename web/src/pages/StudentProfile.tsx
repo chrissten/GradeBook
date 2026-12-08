@@ -90,6 +90,7 @@ export function StudentProfile() {
           <h1>{data.student.name}</h1>
           {data.student.gradeLevel && <div className="small muted">Grade {data.student.gradeLevel}</div>}
         </div>
+        {isAdmin && <ApplicationLink studentId={data.student.id} />}
       </div>
 
       <div className="card">
@@ -372,5 +373,21 @@ function HistoryDialog({ note, onClose }: { note: Note; onClose: () => void }) {
         ))}
       </div>
     </Dialog>
+  );
+}
+
+/// The admissions application this student came in through, if they did: the office's way back to
+/// the documents the family sent (the application links here too).
+function ApplicationLink({ studentId }: { studentId: string }) {
+  const { data } = useAsync(
+    () => api<{ applications: { id: string }[] }>(`/admissions?studentId=${studentId}`),
+    [studentId],
+  );
+  const application = data?.applications[0];
+  if (!application) return null;
+  return (
+    <Link className="btn secondary" to={`/admissions/${application.id}`}>
+      Admissions application
+    </Link>
   );
 }

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import type { ApplicationSummary } from "../api/admissions";
 import type { Gradebook, Notification, PendingItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Spinner, useAsync } from "../components/common";
@@ -24,12 +25,18 @@ export function Home() {
 
   const { data, loading } = useAsync(
     async () => {
-      const [gradebooks, pending, notifications] = await Promise.all([
+      const [gradebooks, pending, notifications, admissions] = await Promise.all([
         api<{ gradebooks: Gradebook[] }>("/gradebooks"),
         api<{ items: PendingItem[]; total: number }>("/pending"),
         api<{ notifications: Notification[]; unread: number }>("/notifications?unreadOnly=true"),
+        // A count on a tile is not worth losing the home page over.
+        isAdmin
+          ? api<{ applications: ApplicationSummary[] }>("/admissions").catch(() => ({ applications: [] }))
+          : Promise.resolve({ applications: [] as ApplicationSummary[] }),
       ]);
-      return { gradebooks: gradebooks.gradebooks, pending, notifications };
+      // Applications submitted that nobody has decided on yet.
+      const toReview = admissions.applications.filter((a) => a.status === "SUBMITTED" || a.status === "REVIEWING").length;
+      return { gradebooks: gradebooks.gradebooks, pending, notifications, toReview };
     },
     [],
   );
@@ -100,6 +107,13 @@ export function Home() {
             title: "Reports",
             body: "A student's whole transcript, or the roster with its guardians — and a grade sheet on every class.",
             icon: "/icons/reports.png",
+          },
+          {
+            to: "/admissions",
+            title: "Admissions",
+            body: "Applications from new families: the student, their parents and the documents they sent.",
+            icon: "/icons/people.png",
+            badge: data?.toReview,
           },
           {
             to: "/apps",

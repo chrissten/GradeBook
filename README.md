@@ -901,6 +901,61 @@ name (`api/src/lib/teacherName.ts`).
   `s3:PutObject` / `s3:GetObject` on the bucket and `ses:SendEmail`. Without
   `DROPBOX_BUCKET` the page loads but refuses uploads.
 
+## Admissions
+
+A public page at **`/apply`** (no login) where a new family applies for a child, and an
+**Admissions** tab (administrators only) where the office reads, decides and enrolls.
+
+**The family's side.** A parent starts with their name and email. From then on the
+application is theirs through a private link, `/apply#<secret>`, which the page shows and
+emails to them; the secret sits after the `#`, so it never reaches a server log. Four steps,
+saved as they type:
+
+1. **Student**: legal and preferred name, date of birth, gender, grade and school year applying
+   for, current school, languages, ethnicity (optional), home address, medical needs, learning
+   support (IEP, 504, therapies) and anything else.
+2. **Parents & guardians**: any number (up to six), each with relationship, email, phone,
+   employer, occupation, whether they live with the student, have legal custody, live at the
+   student's address (or their own), and which one is the primary contact.
+3. **Documents**: learning plans, report cards, psychological or educational evaluations, test
+   scores, recommendations, medical records, certificates. PDFs, photos and Word documents, up to
+   25 MB each and 40 per application.
+4. **Review & submit**: everything read back, with what is still missing in plain words. Submit is
+   refused until the student's name, birth date, grade, year and address are there, and each parent
+   has a name, a relationship and an email or phone (one of them an email).
+
+After submitting, the family can no longer change what they typed, but **can still upload
+documents** ("send us the evaluation when you have it"); the office sees those marked "Added after
+submitting". The family never sees the decision on the page: it says "submitted" whatever the
+office decides, so the office tells them itself. "Already started?" emails a fresh link to an
+address's open applications (always answering the same way, so it cannot be used to find out who
+applied); only the hash of a link is stored, so a new link replaces the old one. A sibling is a
+second application.
+
+**The office's side.** *Admissions* lists applications by stage (To review, Accepted, Waitlisted,
+Being filled in, Enrolled & closed). An application shows the student, each parent, the documents
+(downloaded through the API by a signed-in administrator only; never a shareable link) and private
+**office notes** the family never sees. It moves **New → Reviewing → Accepted / Waitlisted /
+Declined / Withdrawn**. **Send back to the family** reopens it as a draft with a message, and emails
+the family a new link. **Enroll** (once accepted) makes the student record and links each parent who
+gave an email: to their existing account if that address has one, otherwise a new parent account
+whose one-time password is shown once, as on People. A parent without custody is linked without
+grade access. The student's profile links back to their application. Each administrator is told in
+the app (and by email) when an application is submitted; the home page tile counts those waiting.
+
+- **Code:** `api/src/routes/admissions.ts` (both halves), `api/src/lib/admissions.ts` (links, what
+  is missing, who may change what; tested), `api/src/lib/fileStore.ts`; web `pages/Apply.tsx`,
+  `pages/Admissions.tsx`, `components/ApplicationFacts.tsx`.
+- **Storage:** the private bucket `ADMISSIONS_BUCKET`, or `DROPBOX_BUCKET` under `admissions/` when
+  that is unset. The keys carry no names. The IAM user needs `s3:DeleteObject` as well, for a family
+  removing a document and the office deleting an application. With no bucket, development keeps the
+  files under `api/.devdb/files` and production refuses uploads.
+- **Spam:** the same signed form token, hidden field and per-address limits as the dropbox (10 new
+  applications and 5 link requests an hour per address). The office can delete an application
+  outright (but not an enrolled child's).
+- **Running two demos side by side:** `DEMO_DATA_DIR`, `PORT` and `PG_PORT` give `npm run demo` a
+  database of its own, and `WEB_PORT` / `API_PORT` move the Vite dev server.
+
 ## Deploying to Railway
 
 One service does both jobs: `npm run build` builds the web app and the API, and

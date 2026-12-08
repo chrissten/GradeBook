@@ -37,6 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
     ...(access.isAdmin
       ? [
           { to: "/people", label: "People", sub: "Accounts and who sees what" },
+          { to: "/admissions", label: "Admissions", sub: "Applications from new families" },
           { to: "/apps", label: "Apps", sub: "One login for school apps" },
           { to: "/settings", label: "School Setup", sub: "Codes and notifications" },
         ]

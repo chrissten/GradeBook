@@ -18,6 +18,7 @@ import { ZodError } from "zod";
 import { env, corsOrigins } from "./env.js";
 import { AppError } from "./lib/errors.js";
 import { authPlugin } from "./plugins/auth.js";
+import { admissionsPublicRoutes, admissionsStaffRoutes } from "./routes/admissions.js";
 import { assignmentRoutes } from "./routes/assignments.js";
 import { attendanceRoutes } from "./routes/attendance.js";
 import { authRoutes } from "./routes/auth.js";
@@ -175,6 +176,10 @@ export async function buildApp() {
     await instance.register(dropboxRoutes);
     // The teacher's side of the dropbox: signed in, and only their own classes.
     await instance.register(homeworkRoutes);
+    // Admissions: a family applies with no account (the secret in their link is the way in);
+    // the office reads and decides signed in, administrators only.
+    await instance.register(admissionsPublicRoutes);
+    await instance.register(admissionsStaffRoutes);
     // Other apps sign people in with their gradebook account.
     await instance.register(oauthRoutes);
     await instance.register(oauthClientRoutes);

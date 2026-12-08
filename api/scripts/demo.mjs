@@ -15,7 +15,9 @@ import EmbeddedPostgres from "embedded-postgres";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const apiRoot = resolve(here, "..");
-const dataDir = join(apiRoot, ".devdb");
+// DEMO_DATA_DIR runs a second, separate demo (its own database) beside the usual one, on its own
+// PORT and PG_PORT.
+const dataDir = process.env.DEMO_DATA_DIR ? resolve(process.env.DEMO_DATA_DIR) : join(apiRoot, ".devdb");
 const secretFile = join(dataDir, "jwt-secret");
 const PORT = Number(process.env.PORT ?? 3000);
 const PG_PORT = Number(process.env.PG_PORT ?? 55432);

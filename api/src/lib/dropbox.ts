@@ -80,9 +80,9 @@ const hits = new Map<string, number[]>();
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 15;
 
-export function tooManySubmissions(ip: string, now = Date.now()): boolean {
+export function tooManySubmissions(ip: string, now = Date.now(), max = MAX_PER_WINDOW): boolean {
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_PER_WINDOW) {
+  if (recent.length >= max) {
     hits.set(ip, recent);
     return true;
   }
