@@ -355,8 +355,12 @@ plans the school already writes in Word (Introductory Physics and Algebra 2).
   their children, a student only their own. It is drawn from published plans only. Homework is listed on
   the day it is checked or handed in, with the day it was set; work that is never checked is listed on
   the day it is assigned; tests, and the reading, writing, preparing and reviewing a teacher lists for a
-  day, are on their own days. Class topics and activities are not (they live on the plan). It does not
-  track what a student has finished.
+  day, are on their own days. Class topics and activities are not (they live on the plan). Each piece of
+  homework and each test shows where the child stands, from the gradebook assignment the plan made for it
+  and the homework dropbox: **Graded** (the mark, only once the teacher publishes the class's grades; it
+  opens the child's marks), **Marked** missing or to redo, **Handed in**, or, once its day has passed,
+  **Not handed in** / **No mark yet**. Work from the last four weeks that is still not in is listed first,
+  under **Still to hand in**, with a link to the dropbox.
 - **Plan-made assignments follow the plan's publication.** An assignment a gradebook made from the
   plan is held back from families (`Assignment.hiddenByPlan`) until the plan week that first shows
   it (its assigned day, or its due day if earlier) is published, so a published gradebook never shows
@@ -946,8 +950,10 @@ the app (and by email) when an application is submitted; the home page tile coun
 - **Code:** `api/src/routes/admissions.ts` (both halves), `api/src/lib/admissions.ts` (links, what
   is missing, who may change what; tested), `api/src/lib/fileStore.ts`; web `pages/Apply.tsx`,
   `pages/Admissions.tsx`, `components/ApplicationFacts.tsx`.
-- **Storage:** the private bucket `ADMISSIONS_BUCKET`, or `DROPBOX_BUCKET` under `admissions/` when
-  that is unset. The keys carry no names. The IAM user needs `s3:DeleteObject` as well, for a family
+- **Storage:** the private bucket `ADMISSIONS_BUCKET` (in production `dia-admissions-459779212381`,
+  AWS account DIA, us-east-2, public access blocked, encrypted, unversioned; the app's IAM user
+  `gradebook-dropbox` reaches it through the inline policy `admissions-s3`), or `DROPBOX_BUCKET` under
+  `admissions/` when that is unset. The keys carry no names. The IAM user needs `s3:DeleteObject` as well, for a family
   removing a document and the office deleting an application. With no bucket, development keeps the
   files under `api/.devdb/files` and production refuses uploads.
 - **Spam:** the same signed form token, hidden field and per-address limits as the dropbox (10 new

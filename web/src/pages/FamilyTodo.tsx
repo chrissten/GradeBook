@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { formatDay, today } from "../api/calendar";
 import { KINDS, addDays, countText } from "../api/plans";
-import type { FamilyTodoResponse, PlanItemKind, TodoItem } from "../api/types";
+import type { FamilyTodoResponse, PlanItemKind, Student, TodoItem } from "../api/types";
 import { useAccess } from "../auth/roles";
 import { Empty, Spinner, useAsync } from "../components/common";
 import { PlanNotices } from "../components/PlanNotices";
@@ -14,6 +14,13 @@ import { PlanNotices } from "../components/PlanNotices";
 ///
 /// Homework is listed on the day it is checked or handed in, with the day it was set, because that
 /// is when it is due. Only published plans count: a teacher's draft is not on anyone's list.
+///
+/// Each piece of homework and each test shows where the child stands on it, worked out from the
+/// gradebook and the homework dropbox: graded (with the mark), handed in, or not in yet once its day
+/// has passed. Work from the last few weeks that is still not in is listed first.
+
+/// How far back to look for work that is still not in.
+const LOOKBACK = 28;
 
 const WINDOWS = [
   { days: 7, label: "Next 7 days" },
@@ -35,12 +42,15 @@ export function FamilyTodo() {
   const [span, setSpan] = useState(14);
   const from = today();
   const to = addDays(from, span - 1);
+  const since = addDays(from, -LOOKBACK);
 
-  const todo = useAsync(() => api<FamilyTodoResponse>(`/family/todo?from=${from}&to=${to}`), [from, to]);
+  const todo = useAsync(() => api<FamilyTodoResponse>(`/family/todo?from=${since}&to=${to}`), [since, to]);
 
   if (todo.loading && !todo.data) return <Spinner />;
   if (todo.error) return <div className="notice error">{todo.error}</div>;
   const children = todo.data?.children ?? [];
+  // The school's date decides what is past; the browser's is only a fallback.
+  const now = todo.data?.today ?? from;
 
   return (
     <div className="stack">
@@ -87,16 +97,47 @@ export function FamilyTodo() {
         <section key={student.id} className="stack" aria-label={student.displayName}>
           {/* A student knows whose list it is; a parent may have several children. */}
           {!access.isStudent && <h2 style={{ margin: "4px 0 0" }}>{student.preferredName ?? student.firstName} {student.lastName}</h2>}
-          <ChildList items={items} />
+          <Outstanding student={student} items={items.filter((i) => i.date < now && isOutstanding(i))} />
+          <ChildList student={student} items={items.filter((i) => i.date >= now)} now={now} />
         </section>
       ))}
 
-      <div className="small muted">Lists come from the lesson plans a teacher has published.</div>
+      <div className="small muted">
+        Lists come from the lesson plans a teacher has published. Graded and handed-in come from the gradebook and the{" "}
+        <a href="/dropbox">homework dropbox</a>; a mark shows once the teacher publishes the class's grades.
+      </div>
     </div>
   );
 }
 
-function ChildList({ items }: { items: TodoItem[] }) {
+const isOutstanding = (item: TodoItem) => item.status?.state === "NOT_IN" || item.status?.state === "MISSING";
+
+/// Work whose day has passed that is still not in, or that the teacher marked missing.
+function Outstanding({ student, items }: { student: Student; items: TodoItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="card plan-day">
+      <div className="row" style={{ gap: 10 }}>
+        <h3 style={{ margin: 0 }}>Still to hand in</h3>
+        <span className="chip missing">{items.length}</span>
+        <a className="small" href="/dropbox" style={{ marginLeft: "auto" }}>
+          Open the homework dropbox
+        </a>
+      </div>
+      <div className="small muted">
+        From the last {LOOKBACK / 7} weeks: work marked missing or to redo, and work with no mark and nothing handed in
+        through the dropbox. Work checked in class may simply not be marked yet.
+      </div>
+      <ul className="plan-lines">
+        {items.map((item, index) => (
+          <Row key={`${item.classId}${item.kind}${item.title}${index}`} student={student} item={item} showDate />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ChildList({ student, items, now }: { student: Student; items: TodoItem[]; now: string }) {
   if (items.length === 0) {
     return (
       <div className="card">
@@ -106,7 +147,6 @@ function ChildList({ items }: { items: TodoItem[] }) {
   }
 
   const dates = [...new Set(items.map((i) => i.date))];
-  const now = today();
   const tomorrow = addDays(now, 1);
   return (
     <div className="plan-days">
@@ -121,7 +161,7 @@ function ChildList({ items }: { items: TodoItem[] }) {
             {items
               .filter((i) => i.date === date)
               .map((item, index) => (
-                <Row key={`${item.classId}${item.kind}${item.title}${index}`} item={item} />
+                <Row key={`${item.classId}${item.kind}${item.title}${index}`} student={student} item={item} />
               ))}
           </ul>
         </div>
@@ -130,7 +170,7 @@ function ChildList({ items }: { items: TodoItem[] }) {
   );
 }
 
-function Row({ item }: { item: TodoItem }) {
+function Row({ student, item, showDate = false }: { student: Student; item: TodoItem; showDate?: boolean }) {
   const size = countText(item.count);
   return (
     <li>
@@ -142,12 +182,45 @@ function Row({ item }: { item: TodoItem }) {
           <span className="chip pending" style={{ marginLeft: 8 }} title="You can see this because you teach the class">
             Draft — families cannot see this yet
           </span>
-        )}
+        )}{" "}
+        <Status student={student} item={item} />
       </div>
       <div className="small muted plan-note">
+        {showDate && `${formatDay(item.date)} · `}
         {item.className}
         {item.assignedOn && item.assignedOn !== item.date ? ` · set ${formatDay(item.assignedOn)}` : ""}
       </div>
     </li>
   );
+}
+
+/// Where the child stands on the item. A mark opens the class's marks for that child.
+function Status({ student, item }: { student: Student; item: TodoItem }) {
+  const status = item.status;
+  if (!status) return null;
+  const marks = status.gradebookId ? `/students/${student.id}/gradebooks/${status.gradebookId}` : null;
+  switch (status.state) {
+    case "GRADED":
+    case "MISSING": {
+      const text = status.state === "GRADED" ? `Graded: ${status.mark}` : `Marked: ${status.mark}`;
+      const kind = status.state === "GRADED" ? "graded" : "missing";
+      return marks ? (
+        <Link className={`chip ${kind}`} to={marks} title="Open this class's marks">
+          {text}
+        </Link>
+      ) : (
+        <span className={`chip ${kind}`}>{text}</span>
+      );
+    }
+    case "HANDED_IN":
+      return (
+        <span className="chip handed-in" title="Handed in and waiting for a mark">
+          Handed in{status.handedInAt
+            ? ` ${new Date(status.handedInAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+            : ""}
+        </span>
+      );
+    case "NOT_IN":
+      return <span className="chip missing">{item.kind === "DUE" ? "Not handed in" : "No mark yet"}</span>;
+  }
 }

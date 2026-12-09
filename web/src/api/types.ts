@@ -599,10 +599,25 @@ export interface TodoItem {
   assignedOn: string | null;
   /// From a week families cannot see yet: shown only to someone who also teaches the class.
   draft: boolean;
+  /// Where the child stands on it, from their mark and hand-ins. Null when the list cannot know
+  /// (reading, a line the gradebook does not follow) or there is nothing to say yet.
+  status: TodoStatus | null;
+}
+
+export type TodoState = "GRADED" | "MISSING" | "HANDED_IN" | "NOT_IN";
+
+export interface TodoStatus {
+  state: TodoState;
+  /// "9/10", "9/10 late", "Excused": GRADED and MISSING only.
+  mark: string | null;
+  gradebookId: string | null;
+  handedInAt: string | null;
 }
 
 export interface FamilyTodoResponse {
   children: { student: Student; items: TodoItem[] }[];
+  /// The school's date, which decides what is past.
+  today: string;
 }
 
 /// A class whose plan has weeks families cannot see yet.

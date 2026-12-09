@@ -4,6 +4,8 @@ import { isLessonDay, weekStart } from "./calendar.js";
 import { loadPlan } from "./planDb.js";
 import { publishedWeekStarts, type PublishedDay, withPublication } from "./planPublication.js";
 import type { PlanItemKind } from "./plans.js";
+import { testPlanKey } from "./planGradebook.js";
+import { FAMILY_VISIBLE_ASSIGNMENT } from "./visibility.js";
 
 /* A child's to-do list: what is asked of them, across every class, in the order the days come.
 
@@ -30,6 +32,80 @@ export interface TodoItem {
   assignedOn: string | null;
   /// This item is from a week families cannot see yet; shown only to someone who works on the class.
   draft: boolean;
+  /// The `planKey` of the gradebook assignment the plan made for this item, if it makes one:
+  /// "work:<id>" for homework, "test:<name>" for a test. How its status is found.
+  planKey: string | null;
+}
+
+/* Where one child stands on one item, worked out from what the school already records, so nobody
+   ticks anything: the gradebook assignment the plan made for it (same work, same ID), that child's
+   mark on it, and what they handed in through the homework dropbox or a teacher filed for them.
+
+   - GRADED: there is a mark in a gradebook whose grades the teacher has published.
+   - MISSING: the teacher marked it with a code that counts as zero ("M") and no points.
+   - HANDED_IN: work is in and not marked yet (or marked in a gradebook families cannot see yet).
+   - NOT_IN: its day has passed and there is no mark and nothing handed in. Never said of a test
+     (nothing is handed in for one), nor when a mark exists that the family may not see.
+   An item with no gradebook assignment behind it (reading, a line the gradebook does not follow)
+   has no status: the list cannot know. */
+
+export type TodoState = "GRADED" | "MISSING" | "HANDED_IN" | "NOT_IN";
+
+export interface TodoStatus {
+  state: TodoState;
+  /// The mark as a family reads it: "9/10", "9/10 late", "Excused". GRADED and MISSING only.
+  mark: string | null;
+  /// The gradebook holding the mark, so the list can open the class's marks. GRADED and MISSING only.
+  gradebookId: string | null;
+  /// When work was last handed in for it, if ever.
+  handedInAt: string | null;
+}
+
+/// What one gradebook assignment the plan made knows about one child.
+export interface WorkRecord {
+  gradebookId: string;
+  pointsPossible: number;
+  /// Whether the teacher has published this gradebook's grades to families.
+  gradesPublished: boolean;
+  score: { points: number | null; isLate: boolean; code: { code: string; label: string; treatment: "ZERO" | "EXCLUDED" | "PENDING" } | null } | null;
+  handedInAt: Date | null;
+}
+
+const number = (value: number) => String(Math.round(value * 100) / 100);
+
+/// The mark as a family reads it, or null for a score row that holds nothing.
+export function familyMark(record: WorkRecord): string | null {
+  const score = record.score;
+  if (!score) return null;
+  if (score.points !== null) {
+    const base = `${number(score.points)}/${number(record.pointsPossible)}`;
+    if (score.code) return `${base} ${score.code.label}`;
+    return score.isLate ? `${base} late` : base;
+  }
+  return score.code?.label ?? null;
+}
+
+/// One child's status on one item, from the records of the gradebook assignments behind it.
+/// `today` is the school's date; an item dated before it whose work is not in is NOT_IN.
+export function todoStatus(item: Pick<TodoItem, "kind" | "date" | "planKey">, records: WorkRecord[], today: string): TodoStatus | null {
+  if (!item.planKey || records.length === 0) return null;
+  const handed = records.map((r) => r.handedInAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0];
+  const handedInAt = handed ? handed.toISOString() : null;
+
+  let unseenMark = false;
+  for (const record of records) {
+    const mark = familyMark(record);
+    if (mark === null) continue;
+    if (!record.gradesPublished) {
+      unseenMark = true;
+      continue;
+    }
+    const missing = record.score!.points === null && record.score!.code?.treatment === "ZERO";
+    return { state: missing ? "MISSING" : "GRADED", mark, gradebookId: record.gradebookId, handedInAt };
+  }
+  if (handedInAt || unseenMark) return { state: "HANDED_IN", mark: null, gradebookId: null, handedInAt };
+  if (item.kind !== "TEST" && item.date < today) return { state: "NOT_IN", mark: null, gradebookId: null, handedInAt: null };
+  return null;
 }
 
 export interface WorkFacts {
@@ -55,21 +131,22 @@ export function todoItems(
     if (day.date < from || day.date > to || !isLessonDay(day.type)) continue;
     if (!day.published && !cls.canSeeDrafts) continue;
     for (const item of day.items) {
-      const base = { date: day.date, classId: cls.classId, className: cls.className, draft: !day.published };
+      const base = { date: day.date, classId: cls.classId, className: cls.className, draft: !day.published, planKey: null };
       const work = item.work ? facts.get(item.work.id) : undefined;
       if ((item.kind === "CHECK" || item.kind === "DUE") && item.work) {
         out.push({
           ...base,
           kind: item.kind,
+          planKey: `work:${item.work.id}`,
           title: item.work.title,
           detail: item.shown,
           count: item.count,
           assignedOn: work?.assignedOn ?? null,
         });
       } else if (item.kind === "WORK" && item.work && !work?.hasDue) {
-        out.push({ ...base, kind: "WORK", title: item.work.title, detail: item.shown ?? item.scope, count: item.count, assignedOn: day.date });
+        out.push({ ...base, kind: "WORK", planKey: `work:${item.work.id}`, title: item.work.title, detail: item.shown ?? item.scope, count: item.count, assignedOn: day.date });
       } else if (item.kind === "TEST") {
-        out.push({ ...base, kind: "TEST", title: item.text, detail: null, count: null, assignedOn: null });
+        out.push({ ...base, kind: "TEST", planKey: testPlanKey(item.text), title: item.text, detail: null, count: null, assignedOn: null });
       } else if (ON_THE_DAY.includes(item.kind)) {
         out.push({ ...base, kind: item.kind, title: item.text, detail: item.scope, count: null, assignedOn: null });
       }
@@ -127,4 +204,39 @@ export async function classTodo(
   return todoItems(cls, days, facts, from, to).sort(
     (a, b) => a.date.localeCompare(b.date) || a.className.localeCompare(b.className),
   );
+}
+
+/// What the gradebook and the dropbox know of one child's work in one class, by `planKey`: every
+/// assignment a gradebook of the class made from the plan for those keys, that families may see.
+export async function workRecords(studentId: string, classId: string, planKeys: string[]): Promise<Map<string, WorkRecord[]>> {
+  const out = new Map<string, WorkRecord[]>();
+  const keys = [...new Set(planKeys)];
+  if (keys.length === 0) return out;
+  const assignments = await prisma.assignment.findMany({
+    where: { planKey: { in: keys }, ...FAMILY_VISIBLE_ASSIGNMENT, gradebook: { sectionId: classId, isTemplate: false } },
+    select: {
+      planKey: true,
+      pointsPossible: true,
+      gradebookId: true,
+      gradebook: { select: { publishGrades: true } },
+      scores: {
+        where: { studentId },
+        select: { points: true, isLate: true, code: { select: { code: true, label: true, treatment: true } } },
+      },
+      homework: { where: { studentId }, select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+    },
+  });
+  for (const a of assignments) {
+    const score = a.scores[0];
+    const list = out.get(a.planKey!) ?? [];
+    list.push({
+      gradebookId: a.gradebookId,
+      pointsPossible: Number(a.pointsPossible),
+      gradesPublished: a.gradebook.publishGrades,
+      score: score ? { points: score.points === null ? null : Number(score.points), isLate: score.isLate, code: score.code } : null,
+      handedInAt: a.homework[0]?.createdAt ?? null,
+    });
+    out.set(a.planKey!, list);
+  }
+  return out;
 }

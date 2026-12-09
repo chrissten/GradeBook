@@ -12,7 +12,8 @@ import { addDays } from "../lib/calendar.js";
 import { parseDay } from "../lib/attendance.js";
 import { loadPlan } from "../lib/planDb.js";
 import { forFamilies, publishedWeekStarts, withPublication } from "../lib/planPublication.js";
-import { classTodo } from "../lib/planTodo.js";
+import { classTodo, todoStatus, workRecords } from "../lib/planTodo.js";
+import { dayStamp } from "../lib/clock.js";
 import { planDaySchema } from "./plans.js";
 import { teacherName } from "../lib/teacherName.js";
 
@@ -214,7 +215,7 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["family"],
         summary: "What each child has to do, across all their classes, from `from` to `to`",
         description:
-          "One list per child this account may see (a parent: their own children; a student: only themselves), drawn from the published lesson plans. Homework appears on the day it is checked or handed in, with the day it was assigned; work that is never checked appears on the day it is assigned; tests and the reading, writing, preparing and reviewing a teacher lists appear on their own days. A draft week contributes nothing, except in a class the caller also teaches (a teacher who is a parent there), where it is included and marked `draft`. At most 31 days.",
+          "One list per child this account may see (a parent: their own children; a student: only themselves), drawn from the published lesson plans. Homework appears on the day it is checked or handed in, with the day it was assigned; work that is never checked appears on the day it is assigned; tests and the reading, writing, preparing and reviewing a teacher lists appear on their own days. A draft week contributes nothing, except in a class the caller also teaches (a teacher who is a parent there), where it is included and marked `draft`. Homework and tests the gradebook follows carry a `status` from the child's mark and hand-ins: GRADED or MISSING (with the mark, only from a gradebook whose grades are published), HANDED_IN, or NOT_IN once the day has passed with neither. `today` is the school's date. At most 62 days, so a page can ask for the last few weeks as well as the next.",
         security: [{ bearerAuth: [] }],
         querystring: z.object({
           from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -236,10 +237,19 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
                     count: z.number().nullable(),
                     assignedOn: z.string().nullable(),
                     draft: z.boolean(),
+                    status: z
+                      .object({
+                        state: z.enum(["GRADED", "MISSING", "HANDED_IN", "NOT_IN"]),
+                        mark: z.string().nullable(),
+                        gradebookId: z.string().nullable(),
+                        handedInAt: z.string().nullable(),
+                      })
+                      .nullable(),
                   }),
                 ),
               }),
             ),
+            today: z.string(),
           }),
           400: errorSchema,
           403: errorSchema,
@@ -253,7 +263,9 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
       parseDay(from);
       parseDay(to);
       if (to < from) throw badRequest("`to` has to be on or after `from`");
-      if (addDays(from, 31) < to) throw badRequest("Ask for at most a month at a time");
+      if (addDays(from, 62) < to) throw badRequest("Ask for at most two months at a time");
+      const school = await prisma.school.findUniqueOrThrow({ where: { id: request.caller.schoolId }, select: { timezone: true } });
+      const today = dayStamp(school.timezone);
 
       const students = await prisma.student.findMany({
         where: { id: { in: studentIds }, schoolId: request.caller.schoolId },
@@ -272,19 +284,21 @@ export const familyRoutes: FastifyPluginAsyncZod = async (app) => {
         });
         const items = [];
         for (const section of sections) {
-          items.push(
-            ...(await classTodo(
-              request.caller.schoolId,
-              { classId: section.id, className: section.name, canSeeDrafts: worksOnSection(request.caller, section) },
-              from,
-              to,
-            )),
+          const listed = await classTodo(
+            request.caller.schoolId,
+            { classId: section.id, className: section.name, canSeeDrafts: worksOnSection(request.caller, section) },
+            from,
+            to,
           );
+          const records = await workRecords(student.id, section.id, listed.map((i) => i.planKey).filter((k): k is string => !!k));
+          for (const item of listed) {
+            items.push({ ...item, status: todoStatus(item, (item.planKey && records.get(item.planKey)) || [], today) });
+          }
         }
         items.sort((a, b) => a.date.localeCompare(b.date) || a.className.localeCompare(b.className));
         children.push({ student: serializeStudent(student), items });
       }
-      return { children };
+      return { children, today };
     },
   );
 

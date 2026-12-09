@@ -50,6 +50,9 @@ export interface PlanTestInput {
 
 const normalise = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
 
+/// The `planKey` of the gradebook assignment a test line makes: one per test name, whatever its day.
+export const testPlanKey = (text: string) => `test:${normalise(text)}`;
+
 /// A study session before a test is class business, not something to grade.
 const isPreparation = (text: string) => /\bprep(aration)?\b/i.test(text);
 const isFinal = (text: string) => /\bfinals?\b/i.test(text);
@@ -75,7 +78,7 @@ export function gradeItems(input: { work: PlanWorkInput[]; tests: PlanTestInput[
   for (const test of [...input.tests].sort((a, b) => a.date.localeCompare(b.date))) {
     const name = test.text.replace(/\s+/g, " ").trim();
     if (!name || isPreparation(name)) continue;
-    const key = `test:${normalise(name)}`;
+    const key = testPlanKey(name);
     if (tests.has(key)) continue; // the later day of a two-day test
     tests.set(key, { key, name, assignedOn: test.date, dueOn: test.date, role: isFinal(name) ? "FINAL" : "TEST" });
   }

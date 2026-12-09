@@ -503,6 +503,15 @@ textarea:focus {
   color: var(--handed-in);
 }
 
+.chip.graded {
+  background: rgba(21, 128, 61, 0.12);
+  color: #15803d;
+}
+
+a.chip {
+  text-decoration: none;
+}
+
 table.list {
   width: 100%;
   border-collapse: collapse;

@@ -20,9 +20,10 @@ plans, prior report cards, psych evals, etc." How it works is in the README ("Ad
 from the student profile.
 
 **Before families use it in production:**
-- Decide where the documents live: a bucket of their own (`ADMISSIONS_BUCKET`, recommended for
-  psychological evaluations) or `admissions/` in the dropbox bucket. Give the IAM user
-  `s3:DeleteObject` on it.
+- ~~Decide where the documents live~~ — done 2026-12-08 (Chris: a bucket of their own): the bucket
+  `dia-admissions-459779212381` (AWS account DIA, us-east-2; public access blocked, AES256,
+  owner-enforced, no versioning so a deleted document is gone), the IAM user `gradebook-dropbox` given
+  Put/Get/Delete on it by its own inline policy `admissions-s3`, and `ADMISSIONS_BUCKET` set on Railway.
 - Check the form's questions with the head of school: which are required, whether ethnicity is
   wanted, and anything missing (siblings at the school, parish, how they heard of us, a
   photo/media release, an application fee).
@@ -456,7 +457,7 @@ with the student or a parent.
   administrator would.
 - The student page holds only notes today; grades and attendance are still reached through the classes.
 
-### 8. Lesson plans to daily task lists — STARTED 2026-11-20 (calendar and plan editor built; the daily task list is not)
+### 8. Lesson plans to daily task lists — BUILT 2026-11-24 (calendar 11-20, plan editor 11-20, per-child To do list 11-24; status on each item 12-08)
 
 Teachers upload lesson plans; students and parents can have them converted into a daily
 task list based on a particular student's class load.
@@ -466,7 +467,9 @@ task list based on a particular student's class load.
   1. **The school calendar — BUILT 2026-11-20** (below).
   2. **A standard lesson-plan format and its editor — BUILT 2026-11-20** (below): for each class
      and each lesson day, what is covered in class, what is due, and what students work on at home.
-  3. The per-student daily task list, merged across a student's classes.
+  3. **The per-student daily task list, merged across a student's classes — BUILT 2026-11-24** (the
+     **To do** tab; see "Telling families, and the to-do list" below), with each item's status from the
+     gradebook and the dropbox since 2026-12-08.
 
 **The calendar (layer 1)**
 
@@ -708,8 +711,32 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
   per child, a student's own, drafts marked only for the teaching teacher-parent); the ten-minute wait
   checked against the sweep itself; and on screen as a parent and a student. Email goes out through the same
   path as the other notifications, which is off in a local run, so no real mail was sent.
-- **Not built:** saying *what* changed in a day (the notice names the days, not the lines); marking an item
-  done; a digest option instead of per-change notices; push notifications on the phone.
+- **Not built:** saying *what* changed in a day (the notice names the days, not the lines); a digest option
+  instead of per-change notices; push notifications on the phone. (Marking an item done is answered by the
+  status below, not by a tick box.)
+
+**Where each child stands on each item (built 2026-12-08, chosen by Chris Stehno)**
+- Chosen over a tick box: the status comes from what the school already records, so nobody ticks anything.
+- Each homework and test item on **To do** is matched to the gradebook assignment the plan made for it
+  (`Assignment.planKey`: `work:<id>`, `test:<name>`), in any gradebook of the class, if families may see it.
+  Its status for that child: **Graded** with the mark ("9/10", "9/10 late", a code's label), only from a
+  gradebook whose grades are published, linking to the child's marks in the class; **Marked** with a code
+  that counts as zero and no points (missing, make-up, incomplete, redo); **Handed in** (a dropbox hand-in or
+  one a teacher filed, matched to the child), also said when the only mark is in an unpublished gradebook;
+  **Not handed in** (DUE) or **No mark yet** (CHECK, WORK) once the day has passed with neither. Tests
+  never get "not in". An item with no assignment behind it (reading, writing) has no status.
+- The page now also reads the last four weeks and lists, above the days, **Still to hand in**: past work not
+  in yet or marked missing, with a link to the dropbox. `GET /family/todo` allows 62 days and returns the
+  school's `today`.
+- Changes: `lib/planTodo.ts` (`planKey` on each item, `todoStatus`, `familyMark`, `workRecords`) and
+  `planTodo.test.ts` (7 tests); `testPlanKey` exported from `lib/planGradebook.ts`; `routes/family.ts`;
+  `web/src/pages/FamilyTodo.tsx`, `api/types.ts`, a `.chip.graded` style.
+- Verified: unit tests; in the demo, a plan loaded and published in one class and a late mark, a missing
+  mark and a dropbox hand-in given to one child: the parent and the student see all four states on that
+  child, the sibling and the teacher-parent's child see only "No mark yet". Not looked at on screen (no
+  browser here): the page typechecks and builds.
+- Open: a CHECK item is checked on paper in class, so until the teacher enters marks the list says "No mark
+  yet" for work the child did; worth watching whether families read that as missing work.
 
 **Publishing a plan (built 2026-11-24, decided by Chris Stehno)**
 - Decisions (his): **families do not see a plan until it is published**; **administrators can see
@@ -854,9 +881,8 @@ covering weeks 7-16 (5 Oct - 18 Dec). Docs: README "Lesson plans".
 
 ## Accounts (docs/LOGINS.md)
 
-- **A "change my password" screen.** The API has `POST /auth/change-password`, but the
-  only screen that calls it is the forced one after an admin-issued password. Anyone
-  who wants a new password has to ask an admin for a reset.
+- ~~A "change my password" screen~~ — built 2026-11-08: **Manage Profile → Password** (any
+  signed-in account; signs out every other session).
 - Two real accounts now exist (`cstehno`, `kboos`); everyone else is still a demo
   account with a published password. Passwords in `docs/LOGINS.md` should be removed
   once the one-time ones are used.
