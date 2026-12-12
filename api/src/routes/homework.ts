@@ -10,6 +10,7 @@ import { errorSchema } from "../lib/http.js";
 import { prisma } from "../lib/prisma.js";
 import { ALLOWED_EXTENSIONS, LIMITS, readUpload, storeFiles, submissionPrefix } from "../lib/dropbox.js";
 import { fillAssignmentCodes } from "../lib/assignmentCodeDb.js";
+import { clearPendingWhenMarked } from "../lib/scores.js";
 
 /// A link is made the moment a teacher clicks, so it only has to outlive the click.
 /// This is what lets homework stay viewable indefinitely: nothing long-lived is
@@ -472,6 +473,8 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
         },
         select: { id: true, completedAt: true, studentId: true },
       });
+      // Ticking the last open hand-in Completed takes the assignment out of "waiting to be marked".
+      if (submission.assignmentId) await clearPendingWhenMarked(prisma, [submission.assignmentId]);
       return {
         id: updated.id,
         completedAt: updated.completedAt?.toISOString() ?? null,
@@ -507,6 +510,8 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
       // which case the files stay in the private bucket, unlisted, and the keys are
       // in the log to be cleared by hand.
       await prisma.dropboxSubmission.delete({ where: { id: submission.id } });
+      // Deleting the one hand-in still waiting can leave the rest all marked.
+      if (submission.assignmentId) await clearPendingWhenMarked(prisma, [submission.assignmentId]);
 
       const keys = z.array(storedFileSchema).safeParse(submission.files);
       if (env.DROPBOX_BUCKET && keys.success && keys.data.length > 0) {

@@ -240,10 +240,16 @@ async function fileExcuseRequest(
   });
 }
 
-/// An assignment marked "handed in, not marked yet" stops waiting the moment
-/// every student in the class has something recorded on it. Clearing it here —
-/// rather than in the grid — means it holds however the marks arrive: typed in
-/// one by one, filled down a column, or uploaded from a spreadsheet.
+/// An assignment marked "handed in, not marked yet" stops waiting when either
+///  - every student in the class has something recorded on it, or
+///  - it has work handed in (dropbox, or filed by a teacher), and every hand-in is dealt with:
+///    its child has a mark given at or after it arrived, or the teacher ticked it Completed on
+///    the Homework screen. Children who handed nothing in don't hold it up: one hand-in, marked,
+///    is enough. A hand-in whose typed name matched nobody holds it until it is attached to a
+///    child and marked, or ticked Completed.
+/// Clearing it here — rather than in the grid — means it holds however the marks arrive: typed
+/// in one by one, filled down a column, or uploaded from a spreadsheet. The Homework screen
+/// calls it too, when a hand-in is ticked Completed or deleted.
 export async function clearPendingWhenMarked(tx: Tx, assignmentIds: string[]) {
   const waiting = await tx.assignment.findMany({
     where: { id: { in: assignmentIds }, pendingSince: { not: null } },
@@ -265,10 +271,39 @@ export async function clearPendingWhenMarked(tx: Tx, assignmentIds: string[]) {
       }),
     ]);
 
-    if (roster > 0 && marked >= roster) {
+    if ((roster > 0 && marked >= roster) || (await handInsDealtWith(tx, assignment.id))) {
       await tx.assignment.update({ where: { id: assignment.id }, data: { pendingSince: null } });
     }
   }
+}
+
+/// Whether an assignment has work handed in and every piece of it is dealt with: marked since it
+/// arrived, or ticked Completed. False when nothing was handed in, so a column a teacher marked
+/// waiting by hand (paper work) is left alone until the class is marked.
+export async function handInsDealtWith(tx: Tx, assignmentId: string) {
+  const handIns = await tx.dropboxSubmission.findMany({
+    where: { assignmentId },
+    select: { studentId: true, createdAt: true, completedAt: true },
+  });
+  if (handIns.length === 0) return false;
+
+  const open = handIns.filter((h) => h.completedAt === null);
+  if (open.some((h) => h.studentId === null)) return false;
+
+  const studentIds = [...new Set(open.map((h) => h.studentId!))];
+  const scores = await tx.score.findMany({
+    where: {
+      assignmentId,
+      studentId: { in: studentIds },
+      OR: [{ points: { not: null } }, { codeId: { not: null } }],
+    },
+    select: { studentId: true, updatedAt: true },
+  });
+  const markedAt = new Map(scores.map((s) => [s.studentId, s.updatedAt]));
+  return open.every((h) => {
+    const at = markedAt.get(h.studentId!);
+    return at !== undefined && at >= h.createdAt;
+  });
 }
 
 /// Applies a run of marks in one transaction: a bulk save either lands whole or
