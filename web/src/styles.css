@@ -966,6 +966,38 @@ table.grid td.handed-in::after {
   background: rgba(14, 116, 144, 0.08);
 }
 
+/* A cell with work handed in, marked or not: a tiny faint square-with-arrow at its left edge
+   opens the work in a new tab. It sits on top of the input and is skipped by Tab, so typing
+   marks is unchanged. */
+table.grid td.has-work {
+  position: relative;
+}
+
+.open-work {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  padding: 2px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--handed-in);
+  line-height: 0;
+  opacity: 0.45;
+}
+
+table.grid td.has-work:hover .open-work,
+.open-work:focus-visible {
+  opacity: 1;
+}
+
+.open-work:hover:not(:disabled) {
+  background: rgba(14, 116, 144, 0.14);
+  border-color: transparent;
+}
+
 .cell.handed-in::placeholder {
   color: var(--handed-in);
   font-weight: 600;

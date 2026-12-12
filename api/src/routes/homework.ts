@@ -96,6 +96,8 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
         querystring: z.object({
           classId: z.string().uuid().optional(),
           assignmentId: z.string().uuid().optional(),
+          /// One child's work only: how the Grade Entry screen opens what a student handed in.
+          studentId: z.string().uuid().optional(),
           /// "open" (the default) hides what a teacher has ticked off as completed.
           show: z.enum(["open", "all"]).default("open"),
           limit: z.coerce.number().int().min(1).max(200).default(100),
@@ -141,7 +143,7 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
       const sectionIds = sections.map((s) => s.id);
       const standaloneIds = standalone.map((c) => c.id);
 
-      const { classId, assignmentId, show } = request.query;
+      const { classId, assignmentId, studentId, show } = request.query;
       const inScope = classId
         ? sectionIds.includes(classId)
           ? { sectionId: classId }
@@ -149,7 +151,7 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
             ? { classId }
             : { id: "none" }
         : { OR: [{ sectionId: { in: sectionIds } }, { classId: { in: standaloneIds } }] };
-      const base = { AND: [inScope, assignmentId ? { assignmentId } : {}] };
+      const base = { AND: [inScope, assignmentId ? { assignmentId } : {}, studentId ? { studentId } : {}] };
 
       const [rows, openCount, completedCount, filterAssignment] = await Promise.all([
         prisma.dropboxSubmission.findMany({

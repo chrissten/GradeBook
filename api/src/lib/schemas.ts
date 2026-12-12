@@ -127,6 +127,10 @@ export const gridSchema = z.object({
       lastHandedInAt: z.string(),
       /// The latest one not ticked Completed on the Homework screen, if any.
       lastOpenHandedInAt: z.string().nullable(),
+      /// The hand-ins themselves, newest first, and how many files they hold between them, so
+      /// the cell can open the work: the file itself when there is just one, else the list.
+      submissionIds: z.array(z.string()),
+      fileCount: z.number(),
     }),
   ),
   rows: z.array(

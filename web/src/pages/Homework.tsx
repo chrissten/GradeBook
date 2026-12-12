@@ -64,6 +64,7 @@ export function Homework() {
   const [params, setParams] = useSearchParams();
   const classId = params.get("classId") ?? "";
   const assignmentId = params.get("assignmentId") ?? "";
+  const studentId = params.get("studentId") ?? "";
   const showAll = params.get("show") === "all";
   const [version, setVersion] = useState(0);
   const [handingIn, setHandingIn] = useState(false);
@@ -79,10 +80,11 @@ export function Homework() {
     const query = new URLSearchParams();
     if (classId) query.set("classId", classId);
     if (assignmentId) query.set("assignmentId", assignmentId);
+    if (studentId) query.set("studentId", studentId);
     if (showAll) query.set("show", "all");
     const text = query.toString();
     return api<HomeworkResponse>(`/homework${text ? `?${text}` : ""}`);
-  }, [classId, assignmentId, showAll, version]);
+  }, [classId, assignmentId, studentId, showAll, version]);
 
   async function open(submission: Submission, index: number, download: boolean) {
     // Opened before the request so a phone's pop-up blocker sees a click, not a
@@ -230,10 +232,25 @@ Its files are removed too, and this cannot be undone. ` +
         />
       )}
 
-      {assignmentId && (
+      {(assignmentId || studentId) && (
         <div className="notice">
-          Showing only <strong>{data?.assignment?.name ?? "one assignment"}</strong>.{" "}
-          <button className="ghost small" onClick={() => setParam("assignmentId", "")}>
+          Showing only{" "}
+          {studentId && (
+            <>
+              <strong>{submissions[0]?.enrolledName ?? "one student"}</strong>'s work
+              {assignmentId ? " on " : ""}
+            </>
+          )}
+          {assignmentId && <strong>{data?.assignment?.name ?? "one assignment"}</strong>}.{" "}
+          <button
+            className="ghost small"
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              next.delete("assignmentId");
+              next.delete("studentId");
+              setParams(next, { replace: true });
+            }}
+          >
             Show everything
           </button>
         </div>

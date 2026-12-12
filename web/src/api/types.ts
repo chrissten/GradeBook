@@ -223,6 +223,9 @@ export interface HandIn {
   lastHandedInAt: string;
   /// The latest hand-in not ticked Completed on the Homework screen.
   lastOpenHandedInAt: string | null;
+  /// Newest first.
+  submissionIds: string[];
+  fileCount: number;
 }
 
 export interface Grid {

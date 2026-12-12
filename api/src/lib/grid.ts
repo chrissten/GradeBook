@@ -94,19 +94,29 @@ export async function loadGrid(options: GridOptions) {
           assignmentId: { in: assignments.map((a) => a.id) },
           studentId: { in: enrollments.map((e) => e.studentId) },
         },
-        select: { assignmentId: true, studentId: true, createdAt: true, completedAt: true },
+        select: { id: true, assignmentId: true, studentId: true, createdAt: true, completedAt: true, files: true },
       });
   // `lastOpenAt` leaves out hand-ins a teacher ticked Completed on the Homework screen: that is how
   // a late hand-in is dismissed when the mark already given stands.
   const handIns = new Map<
     string,
-    { assignmentId: string; studentId: string; count: number; lastAt: Date; lastOpenAt: Date | null }
+    {
+      assignmentId: string;
+      studentId: string;
+      count: number;
+      lastAt: Date;
+      lastOpenAt: Date | null;
+      /// So the cell can open the work: newest submission first, and how many files in all.
+      submissions: { id: string; at: Date }[];
+      fileCount: number;
+    }
   >();
   for (const record of handInRecords) {
     if (!record.assignmentId || !record.studentId) continue;
     const key = `${record.assignmentId}:${record.studentId}`;
     const entry = handIns.get(key);
     const open = record.completedAt === null ? record.createdAt : null;
+    const files = Array.isArray(record.files) ? record.files.length : 0;
     if (!entry) {
       handIns.set(key, {
         assignmentId: record.assignmentId,
@@ -114,11 +124,15 @@ export async function loadGrid(options: GridOptions) {
         count: 1,
         lastAt: record.createdAt,
         lastOpenAt: open,
+        submissions: [{ id: record.id, at: record.createdAt }],
+        fileCount: files,
       });
     } else {
       entry.count += 1;
       if (record.createdAt > entry.lastAt) entry.lastAt = record.createdAt;
       if (open && (!entry.lastOpenAt || open > entry.lastOpenAt)) entry.lastOpenAt = open;
+      entry.submissions.push({ id: record.id, at: record.createdAt });
+      entry.fileCount += files;
     }
   }
 
@@ -198,6 +212,8 @@ export async function loadGrid(options: GridOptions) {
       count: h.count,
       lastHandedInAt: h.lastAt.toISOString(),
       lastOpenHandedInAt: h.lastOpenAt?.toISOString() ?? null,
+      submissionIds: h.submissions.sort((a, b) => b.at.getTime() - a.at.getTime()).map((s) => s.id),
+      fileCount: h.fileCount,
     })),
     rows,
   };

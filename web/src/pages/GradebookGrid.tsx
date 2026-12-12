@@ -21,6 +21,32 @@ function handedInWhen(iso: string) {
   return `on ${new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 }
 
+/// Opens what a student handed in for an assignment in a new tab, leaving Grade Entry where it is:
+/// the file itself when there is just one, otherwise the Homework list for that child and
+/// assignment, completed ones included.
+async function openHandedInWork(handIn: Grid["handIns"][number], onError: (message: string) => void) {
+  // Opened before the request so a pop-up blocker sees a click, not a tab that appears later.
+  const tab = window.open("", "_blank");
+  if (!tab) {
+    onError("Your browser blocked the new tab. Allow pop-ups for the gradebook and try again.");
+    return;
+  }
+  tab.opener = null;
+  if (handIn.fileCount !== 1) {
+    const query = new URLSearchParams({ assignmentId: handIn.assignmentId, studentId: handIn.studentId, show: "all" });
+    tab.location.href = `/homework?${query}`;
+    return;
+  }
+  try {
+    const only = handIn.submissionIds.find(Boolean)!;
+    const { url } = await api<{ url: string }>(`/homework/${only}/files/0/link`);
+    tab.location.href = url;
+  } catch (caught) {
+    tab.close();
+    onError(errorMessage(caught));
+  }
+}
+
 function displayValue(score: Score | undefined) {
   if (!score) return "";
   if (score.points !== null) return score.isLate ? `${score.points}L` : String(score.points);
@@ -331,6 +357,12 @@ export function GradebookGrid() {
     }
     return map;
   }, [grid, scoreMap]);
+
+  /// Every cell with work handed in, marked or not, so its work can always be opened from here.
+  const handInByCell = useMemo(
+    () => new Map((grid?.handIns ?? []).map((h) => [key(h.assignmentId, h.studentId), h])),
+    [grid],
+  );
 
   const studentNames = useMemo(
     () => new Map((grid?.rows ?? []).map((row) => [row.student.id, row.student.displayName])),
@@ -721,11 +753,33 @@ export function GradebookGrid() {
                     const state = saving[cellKey];
                     const requested = excuseByCell.get(cellKey);
                     const waiting = waitingByCell.get(cellKey);
+                    const handIn = handInByCell.get(cellKey);
                     return (
                       <td
                         key={assignment.id}
-                        className={waiting ? "handed-in" : undefined}
+                        className={[waiting ? "handed-in" : "", handIn ? "has-work" : ""].join(" ").trim() || undefined}
                       >
+                        {handIn && (
+                          <button
+                            type="button"
+                            className="open-work"
+                            tabIndex={-1}
+                            title={`Open what ${row.student.displayName} handed in (new tab)`}
+                            aria-label={`Open what ${row.student.displayName} handed in for ${assignment.name}`}
+                            onClick={() => openHandedInWork(handIn, (message) => toast.show(message, "bad"))}
+                          >
+                            <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+                              <path
+                                d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.6"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </button>
+                        )}
                         <input
                           className={`cell ${cellClass(score, codes)} ${state ?? ""} ${requested ? "excuse-requested" : ""} ${waiting && !waiting.marked ? "handed-in" : ""}`}
                           placeholder={
@@ -823,7 +877,7 @@ export function GradebookGrid() {
         {(grid?.handIns.length ?? 0) > 0 && (
           <span>
             <b className="legend-handed-in">in</b> handed in, not marked yet
-            (hover for when)
+            (hover for when). ↗ in a cell opens what was handed in, in a new tab.
           </span>
         )}
         {codes
