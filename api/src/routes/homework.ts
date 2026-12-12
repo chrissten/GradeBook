@@ -112,10 +112,15 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
                 assignmentId: z.string().nullable(),
                 /// The assignment's ID as it was when the work was handed in.
                 assignmentCode: z.string().nullable(),
+                /// What the student typed on the public page (or the class-list name, when a
+                /// teacher filed it).
                 studentName: z.string(),
-                /// Whether the typed name was exactly a child enrolled in the class.
+                /// Whether the work belongs to a child in the class: the typed name matched one
+                /// exactly, or a teacher attached it to one afterwards.
                 studentMatched: z.boolean(),
                 studentId: z.string().nullable(),
+                /// That child's name as the class list has it, when there is one.
+                enrolledName: z.string().nullable(),
                 assignment: z.string().nullable(),
                 note: z.string().nullable(),
                 files: z.array(storedFileSchema.pick({ name: true, size: true, contentType: true })),
@@ -151,7 +156,11 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
           where: { ...base, ...(show === "open" ? { completedAt: null } : {}) },
           orderBy: { createdAt: "desc" },
           take: request.query.limit + 1,
-          include: { class: { select: { name: true } }, section: { select: { name: true } } },
+          include: {
+            class: { select: { name: true } },
+            section: { select: { name: true } },
+            student: { select: { firstName: true, lastName: true } },
+          },
         }),
         prisma.dropboxSubmission.count({ where: { ...base, completedAt: null } }),
         prisma.dropboxSubmission.count({ where: { ...base, completedAt: { not: null } } }),
@@ -181,6 +190,7 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
           studentName: row.studentName,
           studentMatched: row.studentId !== null,
           studentId: row.studentId,
+          enrolledName: row.student ? `${row.student.firstName} ${row.student.lastName}`.trim() : null,
           assignment: row.assignment,
           note: row.note,
           files: z
@@ -409,12 +419,19 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ["homework"],
-        summary: "Tick a submission off as completed, or bring it back",
+        summary: "Tick a submission off as completed, or attach it to a child in the class",
+        description:
+          "`completed` ticks it off or brings it back. `studentId` attaches it to a child enrolled in the class: " +
+          "for a typed name that matched nobody (\"Paul E Hunter\" for Paul Hunter), or one attached to the wrong child. " +
+          "What the student typed is kept.",
         security: [{ bearerAuth: [] }],
         params: z.object({ submissionId: z.string().uuid() }),
-        body: z.object({ completed: z.boolean() }),
+        body: z
+          .object({ completed: z.boolean().optional(), studentId: z.string().uuid().optional() })
+          .refine((b) => b.completed !== undefined || b.studentId !== undefined, "Nothing to change"),
         response: {
-          200: z.object({ id: z.string(), completedAt: z.string().nullable() }),
+          200: z.object({ id: z.string(), completedAt: z.string().nullable(), studentId: z.string().nullable() }),
+          400: errorSchema,
           403: errorSchema,
           404: errorSchema,
         },
@@ -430,12 +447,34 @@ export const homeworkRoutes: FastifyPluginAsyncZod = async (app) => {
         throw forbidden("That homework was handed in to another teacher's class");
       }
 
+      const { completed, studentId } = request.body;
+      if (studentId !== undefined) {
+        // Only a child on this class's list, past or present: work handed in before a child
+        // dropped the class is still theirs.
+        const enrolled = submission.sectionId
+          ? await prisma.enrollment.findFirst({
+              where: { sectionId: submission.sectionId, studentId },
+              select: { id: true },
+            })
+          : null;
+        if (!enrolled) throw new AppError(400, "Bad Request", "That student is not in this class");
+      }
+
       const updated = await prisma.dropboxSubmission.update({
         where: { id: submission.id },
-        data: { completedAt: request.body.completed ? (submission.completedAt ?? new Date()) : null },
-        select: { id: true, completedAt: true },
+        data: {
+          ...(completed !== undefined
+            ? { completedAt: completed ? (submission.completedAt ?? new Date()) : null }
+            : {}),
+          ...(studentId !== undefined ? { studentId } : {}),
+        },
+        select: { id: true, completedAt: true, studentId: true },
       });
-      return { id: updated.id, completedAt: updated.completedAt?.toISOString() ?? null };
+      return {
+        id: updated.id,
+        completedAt: updated.completedAt?.toISOString() ?? null,
+        studentId: updated.studentId,
+      };
     },
   );
 

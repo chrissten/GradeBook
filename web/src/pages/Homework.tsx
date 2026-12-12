@@ -16,9 +16,14 @@ interface Submission {
   assignmentId: string | null;
   /// The assignment's ID as it was when the work was handed in.
   assignmentCode: string | null;
+  /// What the student typed (or the class-list name, when a teacher filed it).
   studentName: string;
-  /// Whether the typed name was exactly a child enrolled in the class.
+  /// Whether the work belongs to a child in the class: the typed name matched exactly, or a
+  /// teacher attached it afterwards.
   studentMatched: boolean;
+  studentId: string | null;
+  /// That child's name as the class list has it.
+  enrolledName: string | null;
   assignment: string | null;
   note: string | null;
   files: HomeworkFile[];
@@ -34,6 +39,12 @@ interface HomeworkResponse {
   openCount: number;
   completedCount: number;
 }
+
+/// Names compared the way the dropbox matches them: case, spacing and punctuation aside.
+const sameName = (a: string, b: string) => {
+  const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return key(a) === key(b);
+};
 
 function humanSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -91,6 +102,34 @@ export function Homework() {
       }
     } catch (caught) {
       tab?.close();
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  // The class lists, fetched the first time a teacher attaches work to a student.
+  const [rosters, setRosters] = useState<Map<string, { id: string; name: string }[]> | null>(null);
+  const [attaching, setAttaching] = useState<string | null>(null);
+
+  async function startAttach(submission: Submission) {
+    setAttaching(submission.id);
+    if (rosters) return;
+    try {
+      const options = await api<UploadOptions>("/homework/upload-options");
+      setRosters(new Map(options.classes.map((c) => [c.id, c.students])));
+    } catch (caught) {
+      setAttaching(null);
+      toast.show(errorMessage(caught), "bad");
+    }
+  }
+
+  async function attach(submission: Submission, studentId: string) {
+    try {
+      await api(`/homework/${submission.id}`, { method: "PATCH", body: { studentId } });
+      setAttaching(null);
+      setVersion((v) => v + 1);
+      const name = rosters?.get(submission.classId)?.find((s) => s.id === studentId)?.name;
+      toast.show(name ? `Attached to ${name}.` : "Attached.");
+    } catch (caught) {
       toast.show(errorMessage(caught), "bad");
     }
   }
@@ -258,7 +297,10 @@ Its files are removed too, and this cannot be undone. ` +
                     </div>
                   </td>
                   <td>
-                    {submission.studentName}
+                    {submission.enrolledName ?? submission.studentName}
+                    {submission.enrolledName && !sameName(submission.enrolledName, submission.studentName) && (
+                      <div className="small muted">typed “{submission.studentName}”</div>
+                    )}
                     {!submission.studentMatched && (
                       <div
                         className="small"
@@ -267,6 +309,46 @@ Its files are removed too, and this cannot be undone. ` +
                       >
                         Not on the class list
                       </div>
+                    )}
+                    {attaching === submission.id ? (
+                      <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                        {rosters === null ? (
+                          <span className="small muted">Loading…</span>
+                        ) : (rosters.get(submission.classId) ?? []).length === 0 ? (
+                          <span className="small muted">No class list to choose from.</span>
+                        ) : (
+                          <select
+                            autoFocus
+                            style={{ width: "auto", minWidth: 0 }}
+                            aria-label={`Attach ${submission.studentName}'s work to`}
+                            value={submission.studentId ?? ""}
+                            onChange={(e) => e.target.value && attach(submission, e.target.value)}
+                          >
+                            <option value="">Choose a student…</option>
+                            {rosters.get(submission.classId)!.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <button className="ghost small" onClick={() => setAttaching(null)}>
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      // An exact match is certain; a typed name that matched nobody, or one a teacher
+                      // attached by hand, can be (re)attached to the right child.
+                      (!submission.studentMatched ||
+                        (submission.enrolledName && !sameName(submission.enrolledName, submission.studentName))) && (
+                        <button
+                          className="ghost small"
+                          style={{ paddingLeft: 0, textDecoration: "underline" }}
+                          onClick={() => startAttach(submission)}
+                        >
+                          {submission.studentMatched ? "Change student" : "Attach to a student"}
+                        </button>
+                      )
                     )}
                   </td>
                   <td>
